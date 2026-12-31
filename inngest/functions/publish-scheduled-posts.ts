@@ -4,6 +4,7 @@ import { inngest } from "../client";
 import { ImageObject, PostType } from "@/types/post.type";
 import { decrypt, encrypt } from "@/lib/encryption";
 import { refreshOauthToken } from "@/lib/social-oauth";
+import { getAppBaseUrl, getResolvedOAuthForType } from "@/lib/social-oauth/config";
 import { ChannelTypeEnum } from "@/constants/channels";
 
 
@@ -171,10 +172,13 @@ export const publishScheduledPost = inngest.createFunction(
 
         if(shouldRefreshBeforePublish && refreshToken){
             const result = await step.run("refresh-token", async () => {
+                const resolvedAppUrl = await getAppBaseUrl();
+                const resolvedOAuth = await getResolvedOAuthForType(providerType as ChannelTypeEnum);
                 const data = await refreshOauthToken(
                     providerType as ChannelTypeEnum,
                     refreshToken,
-                    callbackUrl
+                    `${resolvedAppUrl}/api/channel/callback`,
+                    resolvedOAuth.config
                 )
                 await saveRefreshedToken(post.user_channels?.id, 
                     data.accessToken,

@@ -1,3 +1,5 @@
+import { getEffectiveSystemSettings } from "@/lib/social-oauth/config";
+
 export interface ChatMessage {
   role: "system" | "user";
   content: string;
@@ -6,7 +8,7 @@ export interface ChatMessage {
 export class AINotConfiguredError extends Error {
   constructor() {
     super(
-      "AI provider is not configured yet. Add GEMINI_API_KEY or OPENAI_API_KEY in your environment."
+      "AI provider is not configured yet. Add GEMINI_API_KEY or OPENAI_API_KEY in Super Admin → Platform Settings."
     );
     this.name = "AINotConfiguredError";
   }
@@ -15,8 +17,17 @@ export class AINotConfiguredError extends Error {
 export async function generateAICompletion(
   messages: ChatMessage[]
 ): Promise<string> {
-  const geminiKey = process.env.GEMINI_API_KEY;
-  if (geminiKey) {
+  const settings = await getEffectiveSystemSettings();
+  const preferred = settings.aiProvider;
+
+  const tryGemini =
+    preferred === "gemini" ||
+    (preferred === "auto" && Boolean(settings.geminiApiKey));
+  const tryOpenAI =
+    preferred === "openai" ||
+    (preferred === "auto" && !settings.geminiApiKey && Boolean(settings.openaiApiKey));
+
+  if (tryGemini && settings.geminiApiKey) {
     const systemText = messages
       .filter((m) => m.role === "system")
       .map((m) => m.content)
@@ -27,7 +38,7 @@ export async function generateAICompletion(
       .join("\n\n");
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${encodeURIComponent(
-      geminiKey
+      settings.geminiApiKey
     )}`;
     const response = await fetch(url, {
       method: "POST",
@@ -44,21 +55,18 @@ export async function generateAICompletion(
       throw new Error(`Gemini API request failed (${response.status})`);
     }
     const data = await response.json();
-    return (
-      data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? ""
-    );
+    return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
   }
 
-  const openaiKey = process.env.OPENAI_API_KEY;
-  if (openaiKey) {
+  if (tryOpenAI && settings.openaiApiKey) {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${openaiKey}`,
+        Authorization: `Bearer ${settings.openaiApiKey}`,
       },
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+        model: settings.openaiModel || "gpt-4o-mini",
         messages,
       }),
     });

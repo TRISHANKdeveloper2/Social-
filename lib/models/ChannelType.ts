@@ -7,6 +7,12 @@ export interface IChannelType extends Document {
   color: string;
   character_limit: number;
   is_enabled: boolean;
+  oauth_client_id?: string | null;
+  oauth_client_secret?: string | null;
+  oauth_auth_url?: string | null;
+  oauth_token_url?: string | null;
+  oauth_profile_url?: string | null;
+  oauth_scopes?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,6 +44,32 @@ const ChannelTypeSchema = new Schema<IChannelType>(
     is_enabled: {
       type: Boolean,
       default: true,
+    },
+    oauth_client_id: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    oauth_client_secret: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    oauth_auth_url: {
+      type: String,
+      default: null,
+    },
+    oauth_token_url: {
+      type: String,
+      default: null,
+    },
+    oauth_profile_url: {
+      type: String,
+      default: null,
+    },
+    oauth_scopes: {
+      type: String,
+      default: null,
     },
   },
   {

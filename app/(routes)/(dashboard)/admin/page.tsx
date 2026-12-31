@@ -43,8 +43,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import ChannelsSettingsTab from "@/components/admin/channels-settings-tab";
+import PlatformSettingsTab from "@/components/admin/platform-settings-tab";
 
 interface AdminUserRow {
   id: string;
@@ -68,15 +69,6 @@ interface AdminOrgRow {
   ownerName: string | null;
   ownerEmail: string | null;
   createdAt: string;
-}
-
-interface AdminChannelRow {
-  id: string;
-  type: string;
-  name: string;
-  color: string;
-  character_limit: number;
-  is_enabled: boolean;
 }
 
 export default function AdminPage() {
@@ -127,16 +119,6 @@ export default function AdminPage() {
       const res = await fetch("/api/admin/organizations");
       if (!res.ok) throw new Error("Failed to load organizations");
       return res.json() as Promise<{ organizations: AdminOrgRow[] }>;
-    },
-    enabled: isSuperAdmin,
-  });
-
-  const { data: channelsData } = useQuery({
-    queryKey: ["admin-channels"],
-    queryFn: async () => {
-      const res = await fetch("/api/admin/channels");
-      if (!res.ok) throw new Error("Failed to load channels");
-      return res.json() as Promise<{ channels: AdminChannelRow[] }>;
     },
     enabled: isSuperAdmin,
   });
@@ -261,29 +243,6 @@ export default function AdminPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const updateChannelMutation = useMutation({
-    mutationFn: async (payload: {
-      id: string;
-      is_enabled?: boolean;
-      character_limit?: number;
-    }) => {
-      const res = await fetch("/api/admin/channels", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to update channel");
-      return data;
-    },
-    onSuccess: () => {
-      toast.success("Channel settings updated");
-      queryClient.invalidateQueries({ queryKey: ["admin-channels"] });
-      queryClient.invalidateQueries({ queryKey: ["channels"] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -394,6 +353,7 @@ export default function AdminPage() {
             <>
               <TabsTrigger value="organizations">Organizations</TabsTrigger>
               <TabsTrigger value="channels">Channel Platforms</TabsTrigger>
+              <TabsTrigger value="settings">Platform Settings</TabsTrigger>
             </>
           )}
         </TabsList>
@@ -663,46 +623,14 @@ export default function AdminPage() {
         )}
 
         {isSuperAdmin && (
-          <TabsContent value="channels" className="mt-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Channel Platforms</CardTitle>
-                <CardDescription>
-                  Enable or disable supported social platforms across the SaaS.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {(channelsData?.channels ?? []).map((channel) => (
-                  <div
-                    key={channel.id}
-                    className="flex items-center justify-between rounded-lg border p-3"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span
-                        className="size-3.5 rounded-full shrink-0"
-                        style={{ backgroundColor: channel.color }}
-                      />
-                      <div>
-                        <p className="font-medium text-sm">{channel.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {channel.type} · Limit {channel.character_limit} chars
-                        </p>
-                      </div>
-                    </div>
-                    <Switch
-                      checked={channel.is_enabled}
-                      onCheckedChange={(checked) =>
-                        updateChannelMutation.mutate({
-                          id: channel.id,
-                          is_enabled: checked,
-                        })
-                      }
-                    />
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          </TabsContent>
+          <>
+            <TabsContent value="channels" className="mt-4">
+              <ChannelsSettingsTab />
+            </TabsContent>
+            <TabsContent value="settings" className="mt-4">
+              <PlatformSettingsTab />
+            </TabsContent>
+          </>
         )}
       </Tabs>
 

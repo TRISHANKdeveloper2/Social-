@@ -3,7 +3,10 @@ import { ChannelTypeEnum } from "@/constants/channels";
 import { requireAuth } from "@/lib/auth/session";
 import { ensureBaseSeedData } from "@/lib/db/seed";
 import { ChannelType, UserChannel } from "@/lib/models";
-import { getMissingOAuthKeys, isOAuthConfigured } from "@/lib/social-oauth";
+import {
+  getAppBaseUrl,
+  resolveChannelOAuthFromDoc,
+} from "@/lib/social-oauth/config";
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,22 +17,26 @@ export async function GET(request: NextRequest) {
 
     const filter = request.nextUrl.searchParams.get("filter");
 
-    const [channelTypes, userChannels] = await Promise.all([
-      ChannelType.find({ is_enabled: true }).sort({ createdAt: 1 }).lean(),
+    const [channelTypes, userChannels, appUrl] = await Promise.all([
+      ChannelType.find({ is_enabled: true })
+        .select(
+          "+oauth_client_id +oauth_client_secret oauth_auth_url oauth_token_url oauth_profile_url oauth_scopes type name color character_limit"
+        )
+        .sort({ createdAt: 1 })
+        .lean(),
       UserChannel.find({ user_id: user._id }).lean(),
+      getAppBaseUrl(request.url),
     ]);
 
     const userChannelMap = new Map(
       userChannels.map((channel) => [channel.channel_type_id.toString(), channel])
     );
 
-    const appUrl =
-      process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
-
     let channels = channelTypes.map((ct) => {
       const ctId = ct._id.toString();
       const userChannel = userChannelMap.get(ctId);
       const typeEnum = ct.type as ChannelTypeEnum;
+      const resolved = resolveChannelOAuthFromDoc(typeEnum, ct);
       return {
         id: ctId,
         type: ct.type,
@@ -42,8 +49,9 @@ export async function GET(request: NextRequest) {
         profile_url: userChannel?.profile_url ?? null,
         connected: userChannel?.is_connected ?? false,
         is_demo: Boolean(userChannel?.is_demo),
-        oauth_configured: isOAuthConfigured(typeEnum),
-        missing_keys: getMissingOAuthKeys(typeEnum),
+        oauth_configured: resolved.configured,
+        config_source: resolved.configSource,
+        missing_keys: resolved.missingKeys,
         auth_method:
           typeEnum === ChannelTypeEnum.BLUESKY ? "app_password" : "oauth",
       };

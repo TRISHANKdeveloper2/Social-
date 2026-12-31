@@ -9,3 +9,8 @@ export {
   type IScheduledPost,
   type ScheduledPostStatus,
 } from "./ScheduledPost";
+export {
+  SystemSetting,
+  type ISystemSetting,
+  type AIProviderSetting,
+} from "./SystemSetting";

@@ -309,7 +309,7 @@ function ChannelTabContent() {
                             channel.missing_keys &&
                             channel.missing_keys.length > 0 ? (
                             <span className="text-[11px] text-muted-foreground truncate">
-                              Add env: {channel.missing_keys.join(", ")}
+                              Configure in Super Admin → Channel Platforms ({channel.missing_keys.join(", ")})
                             </span>
                           ) : isBluesky && !channel.connected ? (
                             <span className="text-[11px] text-muted-foreground">

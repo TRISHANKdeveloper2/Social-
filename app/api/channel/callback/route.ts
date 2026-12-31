@@ -4,6 +4,10 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { encrypt } from "@/lib/encryption";
 import { UserChannel } from "@/lib/models";
 import { getOAuthProvider } from "@/lib/social-oauth";
+import {
+  getAppBaseUrl,
+  getResolvedOAuthForType,
+} from "@/lib/social-oauth/config";
 import { getPkceCookieName } from "@/lib/social-oauth/pkce";
 import { verifyOAuthState } from "@/lib/social-oauth/state";
 import { OAuthProvider } from "@/lib/social-oauth/types";
@@ -21,8 +25,7 @@ function buildRedirectUrl(
 }
 
 export async function GET(request: NextRequest) {
-  const appUrl =
-    process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+  const appUrl = await getAppBaseUrl(request.url);
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const stateParams = searchParams.get("state");
@@ -48,6 +51,7 @@ export async function GET(request: NextRequest) {
     if (providerError) {
       const response = buildRedirectUrl(appUrl, redirectTo, {
         connected: "false",
+        channelType: state.channelType,
         error: providerError,
       });
       response.cookies.delete(pkceCookieName);
@@ -57,6 +61,7 @@ export async function GET(request: NextRequest) {
     if (!code) {
       const response = buildRedirectUrl(appUrl, redirectTo, {
         connected: "false",
+        channelType: state.channelType,
         error: "missing_code",
       });
       response.cookies.delete(pkceCookieName);
@@ -67,13 +72,18 @@ export async function GET(request: NextRequest) {
     if (!user || user._id.toString() !== state.userId) {
       const response = buildRedirectUrl(appUrl, redirectTo, {
         connected: "false",
+        channelType: state.channelType,
         error: "missing_user",
       });
       response.cookies.delete(pkceCookieName);
       return response;
     }
 
-    const provider = getOAuthProvider(state.channelType) as OAuthProvider;
+    const resolved = await getResolvedOAuthForType(state.channelType);
+    const provider = getOAuthProvider(
+      state.channelType,
+      resolved.config
+    ) as OAuthProvider;
     const redirectUri = `${appUrl}/api/channel/callback`;
 
     const token = await provider.exchangeCodeForToken({
@@ -114,15 +124,15 @@ export async function GET(request: NextRequest) {
     });
     response.cookies.delete(pkceCookieName);
     return response;
-    } catch (err) {
-      console.error("OAuth callback error:", err);
-      const message =
-        err instanceof Error ? err.message : "oauth_callback_failed";
-      const response = buildRedirectUrl(appUrl, "/settings", {
-        connected: "false",
-        error: message,
-      });
-      response.cookies.delete(pkceCookieName);
-      return response;
-    }
+  } catch (err) {
+    console.error("OAuth callback error:", err);
+    const message =
+      err instanceof Error ? err.message : "oauth_callback_failed";
+    const response = buildRedirectUrl(appUrl, "/settings", {
+      connected: "false",
+      error: message,
+    });
+    response.cookies.delete(pkceCookieName);
+    return response;
+  }
 }

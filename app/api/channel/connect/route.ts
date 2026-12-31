@@ -4,11 +4,12 @@ import { ChannelTypeEnum } from "@/constants/channels";
 import { requireAuth } from "@/lib/auth/session";
 import { ensureBaseSeedData } from "@/lib/db/seed";
 import { ChannelType, UserChannel } from "@/lib/models";
+import { getOAuthProvider } from "@/lib/social-oauth";
 import {
-  getMissingOAuthKeys,
-  getOAuthProvider,
-  isOAuthConfigured,
-} from "@/lib/social-oauth";
+  getAppBaseUrl,
+  getEffectiveSystemSettings,
+  resolveChannelOAuthFromDoc,
+} from "@/lib/social-oauth/config";
 import { createPkcePair, getPkceCookieName } from "@/lib/social-oauth/pkce";
 import { createOAuthState } from "@/lib/social-oauth/state";
 
@@ -27,10 +28,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const channelType = await ChannelType.findOne({
-      _id: channelTypeId,
-      is_enabled: true,
-    }).lean();
+    const [channelType, appUrl, systemSettings] = await Promise.all([
+      ChannelType.findOne({ _id: channelTypeId, is_enabled: true })
+        .select(
+          "+oauth_client_id +oauth_client_secret oauth_auth_url oauth_token_url oauth_profile_url oauth_scopes type name"
+        )
+        .lean(),
+      getAppBaseUrl(request.url),
+      getEffectiveSystemSettings(),
+    ]);
 
     if (!channelType) {
       return NextResponse.json(
@@ -39,25 +45,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const appUrl =
-      process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
     const redirectTo = `${appUrl}/settings`;
     const callbackUrl = `${appUrl}/api/channel/callback`;
     const typeEnum = channelType.type as ChannelTypeEnum;
 
     if (typeEnum === ChannelTypeEnum.BLUESKY) {
-      return NextResponse.json(
-        {
-          authMethod: "app_password",
-          url: `${redirectTo}?connect=BLUESKY`,
-        },
-        { status: 200 }
-      );
+      return NextResponse.json({
+        authMethod: "app_password",
+        url: `${redirectTo}?connect=BLUESKY`,
+      });
     }
 
-    if (!isOAuthConfigured(typeEnum)) {
-      // Optional demo mode ONLY when explicitly enabled via env flag
-      if (process.env.ENABLE_DEMO_CHANNELS === "true") {
+    const resolved = resolveChannelOAuthFromDoc(typeEnum, channelType);
+
+    if (!resolved.configured || !resolved.config) {
+      if (systemSettings.enableDemoChannels) {
         const cleanHandle = `demo_${channelType.type.toLowerCase()}`;
         await UserChannel.findOneAndUpdate(
           { user_id: user._id, channel_type_id: channelType._id },
@@ -87,20 +89,19 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ url: url.toString(), demo: true });
       }
 
-      const missingKeys = getMissingOAuthKeys(typeEnum);
       return NextResponse.json(
         {
-          error: `${channelType.name} real OAuth is not configured yet. Add ${missingKeys.join(
+          error: `${channelType.name} real OAuth is not configured yet. Configure ${resolved.missingKeys.join(
             ", "
-          )} in Render Environment Variables.`,
-          missingKeys,
+          )} in Super Admin → Channel Platforms.`,
+          missingKeys: resolved.missingKeys,
           callbackUrl,
         },
         { status: 400 }
       );
     }
 
-    const provider = getOAuthProvider(typeEnum);
+    const provider = getOAuthProvider(typeEnum, resolved.config);
     const state = createOAuthState({
       userId: user._id.toString(),
       channelTypeId: channelType._id.toString(),

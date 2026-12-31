@@ -1,7 +1,7 @@
 import { ChannelTypeEnum } from "@/constants/channels";
 import { OAuthProvider, OAuthTokenResponse } from "./types";
 
-interface ProviderDefaults {
+export interface ProviderDefaults {
   authUrl: string;
   tokenUrl: string;
   profileUrl: string;
@@ -11,7 +11,21 @@ interface ProviderDefaults {
   extraAuthParams?: Record<string, string>;
 }
 
-const PROVIDER_DEFAULTS: Partial<Record<ChannelTypeEnum, ProviderDefaults>> = {
+export interface ResolvedOAuthConfig {
+  authUrl: string;
+  tokenUrl: string;
+  profileUrl: string;
+  clientId: string;
+  clientSecret: string;
+  scope: string[];
+  pkce: boolean;
+  scopeSeparator: " " | ",";
+  extraAuthParams?: Record<string, string>;
+}
+
+export const PROVIDER_DEFAULTS: Partial<
+  Record<ChannelTypeEnum, ProviderDefaults>
+> = {
   [ChannelTypeEnum.TWITTER]: {
     authUrl: "https://x.com/i/oauth2/authorize",
     tokenUrl: "https://api.x.com/2/oauth2/token",
@@ -84,9 +98,7 @@ function getEnvOrDefault(key: string, fallback?: string): string {
 }
 
 export function getMissingOAuthKeys(type: ChannelTypeEnum): string[] {
-  if (type === ChannelTypeEnum.BLUESKY) {
-    return [];
-  }
+  if (type === ChannelTypeEnum.BLUESKY) return [];
   const missing: string[] = [];
   if (!process.env[`${type}_CLIENT_ID`]?.trim()) {
     missing.push(`${type}_CLIENT_ID`);
@@ -110,7 +122,7 @@ export function isOAuthConfigured(type: ChannelTypeEnum): boolean {
   return getMissingOAuthKeys(type).length === 0;
 }
 
-function getConfig(type: ChannelTypeEnum) {
+function getEnvConfig(type: ChannelTypeEnum): ResolvedOAuthConfig {
   const defaults = PROVIDER_DEFAULTS[type];
   const rawScopes = getEnvOrDefault(`${type}_SCOPES`, defaults?.scopes);
   return {
@@ -129,8 +141,11 @@ function getConfig(type: ChannelTypeEnum) {
   };
 }
 
-async function requestToken(type: ChannelTypeEnum, body: URLSearchParams) {
-  const config = getConfig(type);
+async function requestToken(
+  type: ChannelTypeEnum,
+  config: ResolvedOAuthConfig,
+  body: URLSearchParams
+) {
   const headers: Record<string, string> = {
     "Content-Type": "application/x-www-form-urlencoded",
     Accept: "application/json",
@@ -165,9 +180,9 @@ async function requestToken(type: ChannelTypeEnum, body: URLSearchParams) {
 
 async function exchangeMetaLongLivedToken(
   type: ChannelTypeEnum,
+  config: ResolvedOAuthConfig,
   shortLivedToken: string
 ): Promise<{ accessToken: string; expiresIn?: number } | null> {
-  const config = getConfig(type);
   try {
     if (type === ChannelTypeEnum.INSTAGRAM) {
       const url = new URL("https://graph.instagram.com/access_token");
@@ -199,9 +214,11 @@ async function exchangeMetaLongLivedToken(
   return null;
 }
 
-function createProvider(type: ChannelTypeEnum): OAuthProvider {
-  const defaults = PROVIDER_DEFAULTS[type];
-  const usePkce = Boolean(defaults?.pkce);
+export function createOAuthProvider(
+  type: ChannelTypeEnum,
+  overrideConfig?: ResolvedOAuthConfig | null
+): OAuthProvider {
+  const resolveConfig = () => overrideConfig ?? getEnvConfig(type);
 
   return {
     type,
@@ -211,7 +228,7 @@ function createProvider(type: ChannelTypeEnum): OAuthProvider {
       codeChallenge,
       codeChallengeMethod,
     }) => {
-      const config = getConfig(type);
+      const config = resolveConfig();
       const params = new URLSearchParams({
         client_id: config.clientId,
         redirect_uri: redirectUri,
@@ -226,7 +243,7 @@ function createProvider(type: ChannelTypeEnum): OAuthProvider {
         });
       }
 
-      if (usePkce && codeChallenge && codeChallengeMethod) {
+      if (config.pkce && codeChallenge && codeChallengeMethod) {
         params.append("code_challenge", codeChallenge);
         params.append("code_challenge_method", codeChallengeMethod);
       }
@@ -239,7 +256,7 @@ function createProvider(type: ChannelTypeEnum): OAuthProvider {
       redirectUri,
       codeVerifier,
     }): Promise<OAuthTokenResponse> => {
-      const config = getConfig(type);
+      const config = resolveConfig();
       const params = new URLSearchParams({
         grant_type: "authorization_code",
         code,
@@ -247,14 +264,14 @@ function createProvider(type: ChannelTypeEnum): OAuthProvider {
         client_id: config.clientId,
       });
 
-      if (!usePkce) {
+      if (!config.pkce) {
         params.append("client_secret", config.clientSecret);
       }
       if (codeVerifier) {
         params.append("code_verifier", codeVerifier);
       }
 
-      const data = await requestToken(type, params);
+      const data = await requestToken(type, config, params);
       let accessToken: string = data.access_token;
       let expiresIn = Number(data.expires_in);
 
@@ -262,7 +279,11 @@ function createProvider(type: ChannelTypeEnum): OAuthProvider {
         type === ChannelTypeEnum.INSTAGRAM ||
         type === ChannelTypeEnum.THREADS
       ) {
-        const longLived = await exchangeMetaLongLivedToken(type, accessToken);
+        const longLived = await exchangeMetaLongLivedToken(
+          type,
+          config,
+          accessToken
+        );
         if (longLived) {
           accessToken = longLived.accessToken;
           if (longLived.expiresIn) expiresIn = Number(longLived.expiresIn);
@@ -282,7 +303,7 @@ function createProvider(type: ChannelTypeEnum): OAuthProvider {
     },
 
     refreshToken: async ({ refreshToken, redirectUri }) => {
-      const config = getConfig(type);
+      const config = resolveConfig();
       const params = new URLSearchParams({
         grant_type: "refresh_token",
         refresh_token: refreshToken,
@@ -296,7 +317,7 @@ function createProvider(type: ChannelTypeEnum): OAuthProvider {
         params.append("redirect_uri", redirectUri);
       }
 
-      const data = await requestToken(type, params);
+      const data = await requestToken(type, config, params);
       const seconds = Number(data.expires_in);
       const expiresAt =
         seconds > 0
@@ -311,7 +332,7 @@ function createProvider(type: ChannelTypeEnum): OAuthProvider {
     },
 
     getProfile: async ({ accessToken }) => {
-      const config = getConfig(type);
+      const config = resolveConfig();
       const response = await fetch(config.profileUrl, {
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -372,22 +393,14 @@ function createProvider(type: ChannelTypeEnum): OAuthProvider {
   };
 }
 
-const PROVIDERS: Partial<Record<ChannelTypeEnum, OAuthProvider>> = {
-  [ChannelTypeEnum.TWITTER]: createProvider(ChannelTypeEnum.TWITTER),
-  [ChannelTypeEnum.LINKEDIN]: createProvider(ChannelTypeEnum.LINKEDIN),
-  [ChannelTypeEnum.INSTAGRAM]: createProvider(ChannelTypeEnum.INSTAGRAM),
-  [ChannelTypeEnum.FACEBOOK]: createProvider(ChannelTypeEnum.FACEBOOK),
-  [ChannelTypeEnum.THREADS]: createProvider(ChannelTypeEnum.THREADS),
-  [ChannelTypeEnum.YOUTUBE]: createProvider(ChannelTypeEnum.YOUTUBE),
-  [ChannelTypeEnum.TIKTOK]: createProvider(ChannelTypeEnum.TIKTOK),
-};
-
-export function getOAuthProvider(type: ChannelTypeEnum): OAuthProvider {
-  const provider = PROVIDERS[type];
-  if (!provider) {
+export function getOAuthProvider(
+  type: ChannelTypeEnum,
+  overrideConfig?: ResolvedOAuthConfig | null
+): OAuthProvider {
+  if (type === ChannelTypeEnum.BLUESKY) {
     throw new Error(`${type} uses direct session login instead of OAuth`);
   }
-  return provider;
+  return createOAuthProvider(type, overrideConfig);
 }
 
 export async function refreshBlueskySession(refreshJwt: string) {
@@ -414,12 +427,13 @@ export async function refreshBlueskySession(refreshJwt: string) {
 export async function refreshOauthToken(
   type: ChannelTypeEnum,
   refreshToken: string,
-  redirectUri: string
+  redirectUri: string,
+  overrideConfig?: ResolvedOAuthConfig | null
 ) {
   if (type === ChannelTypeEnum.BLUESKY) {
     return refreshBlueskySession(refreshToken);
   }
-  const provider = getOAuthProvider(type);
+  const provider = getOAuthProvider(type, overrideConfig);
   if (!provider.refreshToken) {
     throw new Error("Refresh token not supported for this provider");
   }
