@@ -8,6 +8,7 @@ const PUBLIC_API_PREFIXES = [
   "/api/auth/register",
   "/api/auth/logout",
   "/api/auth/me",
+  "/api/cron/publish",
   "/api/inngest",
   "/api/health",
 ];
