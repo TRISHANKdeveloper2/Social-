@@ -12,5 +12,8 @@ export type ChannelType = {
     profile_image?: string | null
     profile_url?: string | null
     is_demo?: boolean
+    oauth_configured?: boolean
+    missing_keys?: string[]
+    auth_method?: "oauth" | "app_password"
 }
 

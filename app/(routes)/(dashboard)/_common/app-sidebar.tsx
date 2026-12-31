@@ -57,8 +57,8 @@ const AppSidebar = () => {
     onSuccess: ({url}) => {
       window.location.href = url
     },
-    onError: () => {
-      toast.error("Failed to connect channel")
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to connect channel")
     }
   })
 

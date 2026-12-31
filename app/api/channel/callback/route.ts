@@ -114,13 +114,15 @@ export async function GET(request: NextRequest) {
     });
     response.cookies.delete(pkceCookieName);
     return response;
-  } catch (err) {
-    console.error("OAuth callback error:", err);
-    const response = buildRedirectUrl(appUrl, "/settings", {
-      connected: "false",
-      error: "oauth_callback_failed",
-    });
-    response.cookies.delete(pkceCookieName);
-    return response;
-  }
+    } catch (err) {
+      console.error("OAuth callback error:", err);
+      const message =
+        err instanceof Error ? err.message : "oauth_callback_failed";
+      const response = buildRedirectUrl(appUrl, "/settings", {
+        connected: "false",
+        error: message,
+      });
+      response.cookies.delete(pkceCookieName);
+      return response;
+    }
 }

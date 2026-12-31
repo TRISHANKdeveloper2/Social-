@@ -200,7 +200,7 @@ export const publishScheduledPost = inngest.createFunction(
                         logger
                     });
                 }
-                  if(providerType === ChannelTypeEnum.LINKEDIN){
+                if(providerType === ChannelTypeEnum.LINKEDIN){
                     return publishToLinkedIn({
                         accessToken: currentAccessToken,
                         text:post.content,
@@ -208,9 +208,40 @@ export const publishScheduledPost = inngest.createFunction(
                         images: post.images,
                         logger
                     });
-                }  
+                }
+                if(providerType === ChannelTypeEnum.BLUESKY){
+                    return publishToBluesky({
+                        accessToken: currentAccessToken,
+                        did: post.user_channels?.provider_account_id,
+                        handle: post.user_channels?.handle,
+                        content: post.content,
+                    });
+                }
+                if(providerType === ChannelTypeEnum.THREADS){
+                    return publishToThreads({
+                        accessToken: currentAccessToken,
+                        userId: post.user_channels?.provider_account_id,
+                        content: post.content,
+                        images: post.images,
+                    });
+                }
+                if(providerType === ChannelTypeEnum.FACEBOOK){
+                    return publishToFacebook({
+                        accessToken: currentAccessToken,
+                        content: post.content,
+                        images: post.images,
+                    });
+                }
+                if(providerType === ChannelTypeEnum.INSTAGRAM){
+                    return publishToInstagram({
+                        accessToken: currentAccessToken,
+                        userId: post.user_channels?.provider_account_id,
+                        content: post.content,
+                        images: post.images,
+                    });
+                }
                 
-                throw new Error(`Unsupported provider type: ${providerType}`)
+                throw new Error(`Publishing for ${providerType} requires additional media/video setup.`)
             })
 
             await step.run("mark-post-published", async () => {
@@ -482,7 +513,7 @@ async function saveRefreshedToken(
     userChannelId: string | undefined,
     accessToken: string,
     refreshToken: string,
-    expiresAt: number
+    expiresAt?: string | number | null
 ) {
     if(!userChannelId) {
         throw new Error("User channel ID is missing")
@@ -536,4 +567,178 @@ function formatLinkedInText(text: string): string {
     // trim
     .trim()
     .slice(0, 3000)
+}
+
+async function publishToBluesky({
+  accessToken,
+  did,
+  handle,
+  content,
+}: {
+  accessToken: string;
+  did?: string | null;
+  handle?: string | null;
+  content: string;
+}) {
+  if (!did) throw new Error("Bluesky account DID is missing");
+
+  const res = await fetch("https://bsky.social/xrpc/com.atproto.repo.createRecord", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      repo: did,
+      collection: "app.bsky.feed.post",
+      record: {
+        $type: "app.bsky.feed.post",
+        text: content.slice(0, 300),
+        createdAt: new Date().toISOString(),
+      },
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data?.uri) {
+    throw new Error(data?.message || "Failed to publish to Bluesky");
+  }
+  const rkey = String(data.uri).split("/").pop();
+  return handle && rkey ? `https://bsky.app/profile/${handle}/post/${rkey}` : null;
+}
+
+async function publishToThreads({
+  accessToken,
+  userId,
+  content,
+  images,
+}: {
+  accessToken: string;
+  userId?: string | null;
+  content: string;
+  images?: ImageObject[];
+}) {
+  if (!userId) throw new Error("Threads user ID is missing");
+
+  const createBody = new URLSearchParams({
+    media_type: images?.length ? "IMAGE" : "TEXT",
+    text: content,
+    access_token: accessToken,
+  });
+  if (images?.[0]?.url) {
+    createBody.set("image_url", images[0].url);
+  }
+
+  const createRes = await fetch(
+    `https://graph.threads.net/v1.0/${encodeURIComponent(userId)}/threads`,
+    { method: "POST", body: createBody }
+  );
+  const createData = await createRes.json();
+  if (!createRes.ok || !createData?.id) {
+    throw new Error(createData?.error?.message || "Failed to create Threads post container");
+  }
+
+  const publishRes = await fetch(
+    `https://graph.threads.net/v1.0/${encodeURIComponent(userId)}/threads_publish`,
+    {
+      method: "POST",
+      body: new URLSearchParams({
+        creation_id: createData.id,
+        access_token: accessToken,
+      }),
+    }
+  );
+  const publishData = await publishRes.json();
+  if (!publishRes.ok || !publishData?.id) {
+    throw new Error(publishData?.error?.message || "Failed to publish Threads post");
+  }
+  return `https://www.threads.net/post/${publishData.id}`;
+}
+
+async function publishToFacebook({
+  accessToken,
+  content,
+  images,
+}: {
+  accessToken: string;
+  content: string;
+  images?: ImageObject[];
+}) {
+  const pagesRes = await fetch(
+    `https://graph.facebook.com/v21.0/me/accounts?access_token=${encodeURIComponent(accessToken)}`
+  );
+  const pagesData = await pagesRes.json();
+  const page = Array.isArray(pagesData?.data) ? pagesData.data[0] : null;
+  if (!page?.id || !page?.access_token) {
+    throw new Error("No Facebook Page found. Connect an account that manages a Facebook Page.");
+  }
+
+  const endpoint = images?.[0]?.url
+    ? `https://graph.facebook.com/v21.0/${page.id}/photos`
+    : `https://graph.facebook.com/v21.0/${page.id}/feed`;
+
+  const body = new URLSearchParams({
+    access_token: page.access_token,
+  });
+  if (images?.[0]?.url) {
+    body.set("url", images[0].url);
+    body.set("caption", content);
+  } else {
+    body.set("message", content);
+  }
+
+  const postRes = await fetch(endpoint, { method: "POST", body });
+  const postData = await postRes.json();
+  if (!postRes.ok || !postData?.id) {
+    throw new Error(postData?.error?.message || "Failed to publish to Facebook Page");
+  }
+  return `https://www.facebook.com/${postData.id}`;
+}
+
+async function publishToInstagram({
+  accessToken,
+  userId,
+  content,
+  images,
+}: {
+  accessToken: string;
+  userId?: string | null;
+  content: string;
+  images?: ImageObject[];
+}) {
+  if (!userId) throw new Error("Instagram account ID is missing");
+  if (!images?.[0]?.url) {
+    throw new Error("Instagram requires an image URL to publish a post.");
+  }
+
+  const containerRes = await fetch(
+    `https://graph.instagram.com/v21.0/${encodeURIComponent(userId)}/media`,
+    {
+      method: "POST",
+      body: new URLSearchParams({
+        image_url: images[0].url,
+        caption: content,
+        access_token: accessToken,
+      }),
+    }
+  );
+  const containerData = await containerRes.json();
+  if (!containerRes.ok || !containerData?.id) {
+    throw new Error(containerData?.error?.message || "Failed to create Instagram media container");
+  }
+
+  const publishRes = await fetch(
+    `https://graph.instagram.com/v21.0/${encodeURIComponent(userId)}/media_publish`,
+    {
+      method: "POST",
+      body: new URLSearchParams({
+        creation_id: containerData.id,
+        access_token: accessToken,
+      }),
+    }
+  );
+  const publishData = await publishRes.json();
+  if (!publishRes.ok || !publishData?.id) {
+    throw new Error(publishData?.error?.message || "Failed to publish Instagram post");
+  }
+  return `https://www.instagram.com/p/${publishData.id}`;
 }

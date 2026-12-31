@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ChannelTypeEnum } from "@/constants/channels";
 import { requireAuth } from "@/lib/auth/session";
 import { ensureBaseSeedData } from "@/lib/db/seed";
 import { ChannelType, UserChannel } from "@/lib/models";
+import { getMissingOAuthKeys, isOAuthConfigured } from "@/lib/social-oauth";
 
 export async function GET(request: NextRequest) {
   try {
@@ -21,9 +23,13 @@ export async function GET(request: NextRequest) {
       userChannels.map((channel) => [channel.channel_type_id.toString(), channel])
     );
 
+    const appUrl =
+      process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+
     let channels = channelTypes.map((ct) => {
       const ctId = ct._id.toString();
       const userChannel = userChannelMap.get(ctId);
+      const typeEnum = ct.type as ChannelTypeEnum;
       return {
         id: ctId,
         type: ct.type,
@@ -36,6 +42,10 @@ export async function GET(request: NextRequest) {
         profile_url: userChannel?.profile_url ?? null,
         connected: userChannel?.is_connected ?? false,
         is_demo: Boolean(userChannel?.is_demo),
+        oauth_configured: isOAuthConfigured(typeEnum),
+        missing_keys: getMissingOAuthKeys(typeEnum),
+        auth_method:
+          typeEnum === ChannelTypeEnum.BLUESKY ? "app_password" : "oauth",
       };
     });
 
@@ -52,6 +62,7 @@ export async function GET(request: NextRequest) {
       channels,
       totalChannels,
       connectedCount,
+      callbackUrl: `${appUrl}/api/channel/callback`,
     });
   } catch (err) {
     console.error("Error fetching channels:", err);
