@@ -11,6 +11,7 @@ function getOAuthStateSecret(): string {
 
 export type OAuthStatePayload = {
   userId: string;
+  workspaceId?: string;
   channelTypeId: string;
   channelType: ChannelTypeEnum;
   redirectTo?: string;

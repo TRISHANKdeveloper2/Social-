@@ -10,6 +10,8 @@ import { ensureBaseSeedData } from "@/lib/db/seed";
 import { encrypt } from "@/lib/encryption";
 import { ChannelType, UserChannel } from "@/lib/models";
 
+import { ensureActiveWorkspace } from "@/lib/workspaces";
+
 const blueskyConnectSchema = z.object({
   identifier: z
     .string()
@@ -44,6 +46,7 @@ export async function POST(request: NextRequest) {
     }
 
     await ensureBaseSeedData();
+    const { activeWorkspaceId } = await ensureActiveWorkspace(user);
     const channelType = await ChannelType.findOne({
       type: ChannelTypeEnum.BLUESKY,
       is_enabled: true,
@@ -115,11 +118,13 @@ export async function POST(request: NextRequest) {
     await UserChannel.findOneAndUpdate(
       {
         user_id: user._id,
+        workspace_id: activeWorkspaceId,
         channel_type_id: channelType._id,
       },
       {
         $set: {
           organization_id: user.organizationId ?? null,
+          workspace_id: activeWorkspaceId,
           provider_account_id: sessionData.did,
           handle,
           profile_image: profileImage,

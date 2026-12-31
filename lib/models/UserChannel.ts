@@ -4,6 +4,7 @@ export interface IUserChannel extends Document {
   _id: Types.ObjectId;
   user_id: Types.ObjectId;
   organization_id?: Types.ObjectId | null;
+  workspace_id?: Types.ObjectId | null;
   channel_type_id: Types.ObjectId;
   provider_account_id?: string | null;
   handle?: string | null;
@@ -30,6 +31,12 @@ const UserChannelSchema = new Schema<IUserChannel>(
     organization_id: {
       type: Schema.Types.ObjectId,
       ref: "Organization",
+      default: null,
+      index: true,
+    },
+    workspace_id: {
+      type: Schema.Types.ObjectId,
+      ref: "Workspace",
       default: null,
       index: true,
     },
@@ -87,7 +94,10 @@ const UserChannelSchema = new Schema<IUserChannel>(
   }
 );
 
-UserChannelSchema.index({ user_id: 1, channel_type_id: 1 }, { unique: true });
+UserChannelSchema.index(
+  { user_id: 1, workspace_id: 1, channel_type_id: 1 },
+  { unique: true }
+);
 
 export const UserChannel: Model<IUserChannel> =
   mongoose.models.UserChannel ||

@@ -5,6 +5,7 @@ import { USER_ROLES, isSuperAdminRole } from "@/lib/auth/constants";
 import { normalizeAllowedChannels } from "@/lib/auth/permissions";
 import { requireRole, serializeUser } from "@/lib/auth/session";
 import { CustomRole, User } from "@/lib/models";
+import { getEffectiveMaxWorkspaces } from "@/lib/workspaces";
 
 const updateUserSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
@@ -13,6 +14,7 @@ const updateUserSchema = z.object({
   status: z.enum(["active", "suspended"]).optional(),
   organizationId: z.string().nullable().optional(),
   customRoleId: z.string().nullable().optional(),
+  maxWorkspaces: z.number().int().min(-1).max(1000).optional(),
   allowed_channels: z.array(z.string()).nullable().optional(),
 });
 
@@ -127,6 +129,9 @@ export async function PATCH(
 
     if (parsed.data.name) target.name = parsed.data.name;
     if (parsed.data.status) target.status = parsed.data.status;
+    if (typeof parsed.data.maxWorkspaces === "number") {
+      target.maxWorkspaces = parsed.data.maxWorkspaces;
+    }
     if (isSuper) {
       if (parsed.data.role) target.role = parsed.data.role;
       if (parsed.data.plan) target.plan = parsed.data.plan;
@@ -151,6 +156,7 @@ export async function PATCH(
         customRoleId: target.customRoleId
           ? target.customRoleId.toString()
           : null,
+        maxWorkspaces: getEffectiveMaxWorkspaces(target),
         allowed_channels: Array.isArray(target.allowed_channels)
           ? target.allowed_channels
           : null,

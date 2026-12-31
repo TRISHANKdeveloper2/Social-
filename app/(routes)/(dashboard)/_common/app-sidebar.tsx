@@ -20,6 +20,7 @@ import ChannelAvatar from '@/components/channel-avatar';
 import { toast } from 'sonner';
 import { useState } from 'react';
 import CreatePostDialog from '@/components/schedule/create-post-dialog';
+import WorkspaceSwitcher from '@/components/workspace-switcher';
 
 const mainNav = [
   { name: "Ideas", href: "/ideas", icon: Lightbulb },
@@ -94,7 +95,8 @@ const AppSidebar = () => {
            <Logo hideName={isCollapsed} />
            <SidebarTrigger className="hidden md:flex -mx-8 mb-0" />
         </div>
-        <Button className='mt-4 w-full'
+        <WorkspaceSwitcher isCollapsed={isCollapsed} />
+        <Button className='mt-3 w-full'
          size={isCollapsed ? "icon": "lg"}
          onClick={() => setIsCreatePostOpen(true)}
         >

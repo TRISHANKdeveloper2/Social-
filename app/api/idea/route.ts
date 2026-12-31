@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { ensureBaseSeedData } from "@/lib/db/seed";
 import { Idea, IdeaGroup } from "@/lib/models";
 import { serializeIdeaDoc } from "@/lib/serializers";
+import { ensureActiveWorkspace } from "@/lib/workspaces";
 
 export async function GET() {
   try {
@@ -12,9 +13,10 @@ export async function GET() {
     if (error) return error;
 
     await ensureBaseSeedData();
+    const { activeWorkspaceId } = await ensureActiveWorkspace(user);
 
     const [ideas, groupDocs] = await Promise.all([
-      Idea.find({ user_id: user._id })
+      Idea.find({ user_id: user._id, workspace_id: activeWorkspaceId })
         .sort({ sort_order: 1, createdAt: -1 })
         .lean(),
       IdeaGroup.find({}).sort({ sort_order: 1, createdAt: 1 }).lean(),
@@ -55,6 +57,7 @@ export async function POST(request: NextRequest) {
     }
 
     await ensureBaseSeedData();
+    const { activeWorkspaceId } = await ensureActiveWorkspace(user);
 
     const { id, title, groupId, description, images, sortOrder } =
       await request.json();
@@ -69,6 +72,7 @@ export async function POST(request: NextRequest) {
     const payload = {
       user_id: user._id,
       organization_id: user.organizationId ?? null,
+      workspace_id: activeWorkspaceId,
       group_id: new mongoose.Types.ObjectId(groupId),
       title: String(title).trim(),
       description: typeof description === "string" ? description : "",

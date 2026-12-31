@@ -13,6 +13,8 @@ export interface IUser extends Document {
   avatarUrl?: string | null;
   organizationId?: Types.ObjectId | null;
   customRoleId?: Types.ObjectId | null;
+  activeWorkspaceId?: Types.ObjectId | null;
+  maxWorkspaces?: number;
   allowed_channels?: string[] | null;
   lastLoginAt?: Date | null;
   createdAt: Date;
@@ -80,6 +82,15 @@ const UserSchema = new Schema<IUser>(
       ref: "CustomRole",
       default: null,
       index: true,
+    },
+    activeWorkspaceId: {
+      type: Schema.Types.ObjectId,
+      ref: "Workspace",
+      default: null,
+    },
+    maxWorkspaces: {
+      type: Number,
+      default: 1,
     },
     allowed_channels: {
       type: [String],

@@ -63,6 +63,8 @@ interface AdminUserRow {
   organization_allowed_channels?: string[] | null;
   customRoleId?: string | null;
   customRoleName?: string | null;
+  maxWorkspaces?: number;
+  workspaceCount?: number;
   allowed_channels?: string[] | null;
   createdAt: string;
 }
@@ -91,6 +93,7 @@ export default function AdminPage() {
   const [newUserRole, setNewUserRole] = useState<"user" | "admin" | "super_admin">("user");
   const [newUserPlan, setNewUserPlan] = useState<"free" | "pro" | "premium">("free");
   const [newUserCustomRoleId, setNewUserCustomRoleId] = useState<string>("none");
+  const [newUserMaxWorkspaces, setNewUserMaxWorkspaces] = useState<string>("1");
   const [newUserAllowedChannels, setNewUserAllowedChannels] = useState<string[] | null>(null);
 
   const [isCreateOrgOpen, setIsCreateOrgOpen] = useState(false);
@@ -105,6 +108,13 @@ export default function AdminPage() {
     name: string;
   } | null>(null);
   const [editAllowedDraft, setEditAllowedDraft] = useState<string[] | null>(null);
+
+  const [editingWsLimit, setEditingWsLimit] = useState<{
+    id: string;
+    name: string;
+    currentCount: number;
+  } | null>(null);
+  const [editWsLimitDraft, setEditWsLimitDraft] = useState<string>("1");
 
   const isSuperAdmin = user?.role === "super_admin";
   const isAdmin = isSuperAdmin || user?.role === "admin";
@@ -163,7 +173,12 @@ export default function AdminPage() {
       payload: Partial<
         Pick<
           AdminUserRow,
-          "role" | "plan" | "status" | "customRoleId" | "allowed_channels"
+          | "role"
+          | "plan"
+          | "status"
+          | "customRoleId"
+          | "maxWorkspaces"
+          | "allowed_channels"
         >
       >;
     }) => {
@@ -179,9 +194,11 @@ export default function AdminPage() {
     onSuccess: () => {
       toast.success("User updated");
       setEditingAccess(null);
+      setEditingWsLimit(null);
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
       queryClient.invalidateQueries({ queryKey: ["admin-roles"] });
       queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+      queryClient.invalidateQueries({ queryKey: ["workspaces"] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -204,6 +221,10 @@ export default function AdminPage() {
 
   const createUserMutation = useMutation({
     mutationFn: async () => {
+      const parsedLimit = Number.parseInt(newUserMaxWorkspaces, 10);
+      const maxWorkspaces = Number.isNaN(parsedLimit)
+        ? 1
+        : Math.max(-1, Math.min(1000, parsedLimit));
       const res = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -215,6 +236,7 @@ export default function AdminPage() {
           plan: newUserPlan,
           customRoleId:
             newUserCustomRoleId !== "none" ? newUserCustomRoleId : null,
+          maxWorkspaces,
           allowed_channels: isSuperAdmin ? newUserAllowedChannels : undefined,
         }),
       });
@@ -231,6 +253,7 @@ export default function AdminPage() {
       setNewUserRole("user");
       setNewUserPlan("free");
       setNewUserCustomRoleId("none");
+      setNewUserMaxWorkspaces("1");
       setNewUserAllowedChannels(null);
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
       queryClient.invalidateQueries({ queryKey: ["admin-roles"] });
@@ -444,7 +467,8 @@ export default function AdminPage() {
                   <thead>
                     <tr className="border-b text-left text-muted-foreground">
                       <th className="py-2.5 pr-4 font-medium">User</th>
-                      <th className="py-2.5 pr-4 font-medium">Workspace</th>
+                      <th className="py-2.5 pr-4 font-medium">Organization</th>
+                      <th className="py-2.5 pr-4 font-medium">Workspaces</th>
                       <th className="py-2.5 pr-4 font-medium">Role</th>
                       <th className="py-2.5 pr-4 font-medium">Custom Role</th>
                       <th className="py-2.5 pr-4 font-medium">Plan</th>
@@ -461,6 +485,18 @@ export default function AdminPage() {
                           !row.organizationId ||
                           r.organizationId === row.organizationId
                       );
+                      const canEditWsLimit =
+                        isSuperAdmin ||
+                        (row.role === "user" &&
+                          row.organizationId === user?.organizationId);
+                      const wsMax =
+                        typeof row.maxWorkspaces === "number"
+                          ? row.maxWorkspaces
+                          : row.role === "super_admin"
+                          ? -1
+                          : 1;
+                      const wsCount = row.workspaceCount ?? 0;
+                      const wsLabel = `${wsCount} / ${wsMax === -1 ? "∞" : wsMax}`;
                       const summary =
                         row.role === "super_admin"
                           ? { label: "All (Super Admin)", variant: "outline" as const }
@@ -478,6 +514,40 @@ export default function AdminPage() {
                           </td>
                           <td className="py-3 pr-4 text-muted-foreground">
                             {row.organizationName || "—"}
+                          </td>
+                          <td className="py-3 pr-4">
+                            {canEditWsLimit ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingWsLimit({
+                                    id: row.id,
+                                    name: row.name,
+                                    currentCount: wsCount,
+                                  });
+                                  setEditWsLimitDraft(String(wsMax));
+                                }}
+                                className="hover:opacity-80 transition-opacity"
+                                title="Click to set max personal workspaces"
+                              >
+                                <Badge
+                                  variant={
+                                    wsMax === 0
+                                      ? "destructive"
+                                      : wsMax !== -1 && wsCount >= wsMax
+                                      ? "secondary"
+                                      : "outline"
+                                  }
+                                  className="cursor-pointer tabular-nums"
+                                >
+                                  {wsLabel}
+                                </Badge>
+                              </button>
+                            ) : (
+                              <Badge variant="outline" className="tabular-nums">
+                                {wsLabel}
+                              </Badge>
+                            )}
                           </td>
                           <td className="py-3 pr-4">
                             {isSuperAdmin && !isSelf ? (
@@ -639,7 +709,7 @@ export default function AdminPage() {
                     {(usersData?.users ?? []).length === 0 && (
                       <tr>
                         <td
-                          colSpan={8}
+                          colSpan={9}
                           className="py-8 text-center text-muted-foreground"
                         >
                           No users found.
@@ -894,6 +964,47 @@ export default function AdminPage() {
                 </Select>
               </div>
             )}
+            <div className="space-y-2">
+              <Label>Max Personal Workspaces</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: "0", value: "0" },
+                  { label: "1", value: "1" },
+                  { label: "2", value: "2" },
+                  { label: "3", value: "3" },
+                  { label: "5", value: "5" },
+                  { label: "10", value: "10" },
+                  { label: "Unlimited", value: "-1" },
+                ].map((preset) => (
+                  <Button
+                    key={preset.value}
+                    type="button"
+                    size="sm"
+                    variant={
+                      newUserMaxWorkspaces === preset.value
+                        ? "default"
+                        : "outline"
+                    }
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => setNewUserMaxWorkspaces(preset.value)}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+              <Input
+                type="number"
+                min={-1}
+                max={1000}
+                value={newUserMaxWorkspaces}
+                onChange={(e) => setNewUserMaxWorkspaces(e.target.value)}
+                placeholder="1 (-1 for unlimited)"
+              />
+              <p className="text-xs text-muted-foreground">
+                Total private workspaces this user can have (including Default).
+                Use <code>-1</code> for unlimited, or <code>0</code>/<code>1</code> to prevent creating extra workspaces.
+              </p>
+            </div>
             {isSuperAdmin && (
               <div className="space-y-2">
                 <Label>Allowed Platforms</Label>
@@ -1053,6 +1164,92 @@ export default function AdminPage() {
                 <Spinner className="mr-2" />
               ) : null}
               Save Platforms
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Workspace Limit Dialog */}
+      <Dialog
+        open={Boolean(editingWsLimit)}
+        onOpenChange={(open) => {
+          if (!open) setEditingWsLimit(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              Workspace Limit — {editingWsLimit?.name}
+            </DialogTitle>
+            <DialogDescription>
+              Currently using {editingWsLimit?.currentCount ?? 0} personal{" "}
+              {(editingWsLimit?.currentCount ?? 0) === 1
+                ? "workspace"
+                : "workspaces"}
+              . Set how many total private workspaces this user can own
+              (including Default).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { label: "0 (Blocked)", value: "0" },
+                { label: "1 (Default only)", value: "1" },
+                { label: "2", value: "2" },
+                { label: "3", value: "3" },
+                { label: "5", value: "5" },
+                { label: "10", value: "10" },
+                { label: "20", value: "20" },
+                { label: "Unlimited", value: "-1" },
+              ].map((preset) => (
+                <Button
+                  key={preset.value}
+                  type="button"
+                  size="sm"
+                  variant={
+                    editWsLimitDraft === preset.value ? "default" : "outline"
+                  }
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => setEditWsLimitDraft(preset.value)}
+                >
+                  {preset.label}
+                </Button>
+              ))}
+            </div>
+            <div className="space-y-1.5">
+              <Label>Custom Limit (-1 = Unlimited)</Label>
+              <Input
+                type="number"
+                min={-1}
+                max={1000}
+                value={editWsLimitDraft}
+                onChange={(e) => setEditWsLimitDraft(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingWsLimit(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={updateUserMutation.isPending}
+              onClick={() => {
+                if (!editingWsLimit) return;
+                const parsed = Number.parseInt(editWsLimitDraft, 10);
+                if (Number.isNaN(parsed) || parsed < -1 || parsed > 1000) {
+                  toast.error("Enter a valid limit between -1 and 1000");
+                  return;
+                }
+                updateUserMutation.mutate({
+                  id: editingWsLimit.id,
+                  payload: { maxWorkspaces: parsed },
+                });
+              }}
+            >
+              {updateUserMutation.isPending ? (
+                <Spinner className="mr-2" />
+              ) : null}
+              Save Limit
             </Button>
           </DialogFooter>
         </DialogContent>

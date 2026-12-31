@@ -9,6 +9,7 @@ export interface IIdea extends Document {
   _id: Types.ObjectId;
   user_id: Types.ObjectId;
   organization_id?: Types.ObjectId | null;
+  workspace_id?: Types.ObjectId | null;
   group_id: Types.ObjectId;
   title: string;
   description: string;
@@ -37,6 +38,12 @@ const IdeaSchema = new Schema<IIdea>(
     organization_id: {
       type: Schema.Types.ObjectId,
       ref: "Organization",
+      default: null,
+      index: true,
+    },
+    workspace_id: {
+      type: Schema.Types.ObjectId,
+      ref: "Workspace",
       default: null,
       index: true,
     },

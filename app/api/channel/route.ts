@@ -9,12 +9,15 @@ import {
   resolveChannelOAuthFromDoc,
 } from "@/lib/social-oauth/config";
 
+import { ensureActiveWorkspace } from "@/lib/workspaces";
+
 export async function GET(request: NextRequest) {
   try {
     const { user, error } = await requireAuth();
     if (error) return error;
 
     await ensureBaseSeedData();
+    const { activeWorkspaceId } = await ensureActiveWorkspace(user);
 
     const filter = request.nextUrl.searchParams.get("filter");
 
@@ -26,7 +29,10 @@ export async function GET(request: NextRequest) {
           )
           .sort({ createdAt: 1 })
           .lean(),
-        UserChannel.find({ user_id: user._id }).lean(),
+        UserChannel.find({
+          user_id: user._id,
+          workspace_id: activeWorkspaceId,
+        }).lean(),
         getAppBaseUrl(request.url),
         getEffectiveAllowedChannels(user),
       ]);

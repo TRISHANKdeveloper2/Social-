@@ -15,3 +15,4 @@ export {
   type AIProviderSetting,
 } from "./SystemSetting";
 export { CustomRole, type ICustomRole } from "./CustomRole";
+export { Workspace, type IWorkspace } from "./Workspace";

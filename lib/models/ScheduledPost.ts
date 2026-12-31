@@ -7,6 +7,7 @@ export interface IScheduledPost extends Document {
   _id: Types.ObjectId;
   user_id: Types.ObjectId;
   organization_id?: Types.ObjectId | null;
+  workspace_id?: Types.ObjectId | null;
   user_channel_id: Types.ObjectId;
   content: string;
   images: IImageItem[];
@@ -38,6 +39,12 @@ const ScheduledPostSchema = new Schema<IScheduledPost>(
     organization_id: {
       type: Schema.Types.ObjectId,
       ref: "Organization",
+      default: null,
+      index: true,
+    },
+    workspace_id: {
+      type: Schema.Types.ObjectId,
+      ref: "Workspace",
       default: null,
       index: true,
     },

@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import mongoose from "mongoose";
+import { ensureActiveWorkspace } from "@/lib/workspaces";
 import { ChannelTypeEnum } from "@/constants/channels";
 import { getCurrentUser } from "@/lib/auth/session";
 import { encrypt } from "@/lib/encryption";
@@ -96,14 +98,21 @@ export async function GET(request: NextRequest) {
       accessToken: token.accessToken,
     });
 
+    const targetWorkspaceId =
+      state.workspaceId && mongoose.isValidObjectId(state.workspaceId)
+        ? new mongoose.Types.ObjectId(state.workspaceId)
+        : (await ensureActiveWorkspace(user)).activeWorkspaceId;
+
     await UserChannel.findOneAndUpdate(
       {
         user_id: user._id,
+        workspace_id: targetWorkspaceId,
         channel_type_id: state.channelTypeId,
       },
       {
         $set: {
           organization_id: user.organizationId ?? null,
+          workspace_id: targetWorkspaceId,
           provider_account_id: profile.providerAccountId ?? null,
           handle: profile.handle ?? null,
           profile_image: profile.profileImage ?? null,

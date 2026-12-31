@@ -9,11 +9,14 @@ import {
 import { requireAuth } from "@/lib/auth/session";
 import { ScheduledPost, UserChannel } from "@/lib/models";
 import { serializePostDoc } from "@/lib/serializers";
+import { ensureActiveWorkspace } from "@/lib/workspaces";
 
 export async function GET(request: NextRequest) {
   try {
     const { user, error } = await requireAuth();
     if (error) return error;
+
+    const { activeWorkspaceId } = await ensureActiveWorkspace(user);
 
     const searchParams = request.nextUrl.searchParams;
     const status = searchParams.get("status");
@@ -23,7 +26,10 @@ export async function GET(request: NextRequest) {
       .filter((id) => mongoose.isValidObjectId(id));
     const groupByDate = searchParams.get("group_by_date") === "true";
 
-    const filter: Record<string, unknown> = { user_id: user._id };
+    const filter: Record<string, unknown> = {
+      user_id: user._id,
+      workspace_id: activeWorkspaceId,
+    };
     if (status) filter.status = status;
     if (channelIds.length > 0) {
       filter.user_channel_id = {
@@ -156,9 +162,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const { activeWorkspaceId } = await ensureActiveWorkspace(user);
+
     const [userChannels, allowedChannels] = await Promise.all([
       UserChannel.find({
         user_id: user._id,
+        workspace_id: activeWorkspaceId,
         is_active: true,
         is_connected: true,
         channel_type_id: {
@@ -228,6 +237,7 @@ export async function POST(request: NextRequest) {
     const payload = normalizedPosts.map((post) => ({
       user_id: user._id,
       organization_id: user.organizationId ?? null,
+      workspace_id: activeWorkspaceId,
       user_channel_id: connectedChannels.get(post.channelTypeId)!,
       content: post.content,
       images: post.images,

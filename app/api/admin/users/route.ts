@@ -11,8 +11,9 @@ import {
 import { hashPassword } from "@/lib/auth/password";
 import { normalizeAllowedChannels } from "@/lib/auth/permissions";
 import { requireRole, serializeUser } from "@/lib/auth/session";
-import { CustomRole, Organization, User } from "@/lib/models";
+import { CustomRole, Organization, User, Workspace } from "@/lib/models";
 import { slugify } from "@/lib/serializers";
+import { getEffectiveMaxWorkspaces } from "@/lib/workspaces";
 
 export async function GET(request: NextRequest) {
   try {
@@ -49,6 +50,18 @@ export async function GET(request: NextRequest) {
       .populate("customRoleId", "name slug permissions allowed_channels")
       .sort({ createdAt: -1 })
       .lean();
+
+    const userIds = users.map((u) => u._id);
+    const wsCounts =
+      userIds.length > 0
+        ? await Workspace.aggregate([
+            { $match: { ownerId: { $in: userIds } } },
+            { $group: { _id: "$ownerId", count: { $sum: 1 } } },
+          ])
+        : [];
+    const wsCountMap = new Map(
+      wsCounts.map((w) => [w._id.toString(), w.count as number])
+    );
 
     return NextResponse.json({
       users: users.map((u) => {
@@ -88,6 +101,8 @@ export async function GET(request: NextRequest) {
             hasPopulatedRole && Array.isArray(customRole.allowed_channels)
               ? customRole.allowed_channels
               : null,
+          maxWorkspaces: getEffectiveMaxWorkspaces(u),
+          workspaceCount: wsCountMap.get(u._id.toString()) ?? 0,
           allowed_channels: Array.isArray(u.allowed_channels)
             ? u.allowed_channels
             : null,
@@ -115,6 +130,7 @@ const createUserSchema = z.object({
   plan: z.enum(["free", "pro", "premium"]).optional(),
   organizationId: z.string().optional().nullable(),
   customRoleId: z.string().optional().nullable(),
+  maxWorkspaces: z.number().int().min(-1).max(1000).optional(),
   allowed_channels: z.array(z.string()).nullable().optional(),
 });
 
@@ -142,6 +158,12 @@ export async function POST(request: NextRequest) {
     const allowedChannels = isSuper
       ? normalizeAllowedChannels(parsed.data.allowed_channels)
       : null;
+    const maxWorkspaces =
+      typeof parsed.data.maxWorkspaces === "number"
+        ? parsed.data.maxWorkspaces
+        : role === USER_ROLES.SUPER_ADMIN
+        ? -1
+        : 1;
 
     const existing = await User.findOne({ email }).lean();
     if (existing) {
@@ -205,6 +227,7 @@ export async function POST(request: NextRequest) {
       status: USER_STATUS.ACTIVE,
       organizationId: targetOrgId,
       customRoleId: validCustomRoleId,
+      maxWorkspaces,
       allowed_channels: allowedChannels,
     });
 
@@ -222,8 +245,19 @@ export async function POST(request: NextRequest) {
         allowed_channels: allowedChannels,
       });
       newUser.organizationId = org._id;
-      await newUser.save();
     }
+
+    // Create default personal workspace for the new user
+    const defaultWs = await Workspace.create({
+      ownerId: newUser._id,
+      organizationId: newUser.organizationId ?? null,
+      name: "Default Workspace",
+      slug: "default",
+      description: "Your primary personal workspace",
+      isDefault: true,
+    });
+    newUser.activeWorkspaceId = defaultWs._id;
+    await newUser.save();
 
     return NextResponse.json(
       {
@@ -232,6 +266,8 @@ export async function POST(request: NextRequest) {
           customRoleId: newUser.customRoleId
             ? newUser.customRoleId.toString()
             : null,
+          maxWorkspaces: getEffectiveMaxWorkspaces(newUser),
+          workspaceCount: 1,
           allowed_channels: Array.isArray(newUser.allowed_channels)
             ? newUser.allowed_channels
             : null,

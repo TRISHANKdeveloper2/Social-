@@ -17,6 +17,8 @@ import {
 import { createPkcePair, getPkceCookieName } from "@/lib/social-oauth/pkce";
 import { createOAuthState } from "@/lib/social-oauth/state";
 
+import { ensureActiveWorkspace } from "@/lib/workspaces";
+
 export async function POST(request: NextRequest) {
   try {
     const { user, error } = await requireAuth();
@@ -31,6 +33,7 @@ export async function POST(request: NextRequest) {
     }
 
     await ensureBaseSeedData();
+    const { activeWorkspaceId } = await ensureActiveWorkspace(user);
 
     const { channelTypeId } = await request.json();
     if (!channelTypeId || !mongoose.isValidObjectId(channelTypeId)) {
@@ -84,10 +87,15 @@ export async function POST(request: NextRequest) {
       if (systemSettings.enableDemoChannels) {
         const cleanHandle = `demo_${channelType.type.toLowerCase()}`;
         await UserChannel.findOneAndUpdate(
-          { user_id: user._id, channel_type_id: channelType._id },
+          {
+            user_id: user._id,
+            workspace_id: activeWorkspaceId,
+            channel_type_id: channelType._id,
+          },
           {
             $set: {
               organization_id: user.organizationId ?? null,
+              workspace_id: activeWorkspaceId,
               provider_account_id: `demo_${channelType.type.toLowerCase()}_${user._id
                 .toString()
                 .slice(-6)}`,
@@ -126,6 +134,7 @@ export async function POST(request: NextRequest) {
     const provider = getOAuthProvider(typeEnum, resolved.config);
     const state = createOAuthState({
       userId: user._id.toString(),
+      workspaceId: activeWorkspaceId.toString(),
       channelTypeId: channelType._id.toString(),
       channelType: typeEnum,
       redirectTo,
