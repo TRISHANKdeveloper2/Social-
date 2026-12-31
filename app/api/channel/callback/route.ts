@@ -1,0 +1,125 @@
+import { NextRequest, NextResponse } from "next/server";
+import { ChannelTypeEnum } from "@/constants/channels";
+import { getCurrentUser } from "@/lib/auth/session";
+import { encrypt } from "@/lib/encryption";
+import { UserChannel } from "@/lib/models";
+import { getOAuthProvider } from "@/lib/social-oauth";
+import { getPkceCookieName } from "@/lib/social-oauth/pkce";
+import { verifyOAuthState } from "@/lib/social-oauth/state";
+import { OAuthProvider } from "@/lib/social-oauth/types";
+
+function buildRedirectUrl(
+  appUrl: string,
+  redirectTo: string,
+  params: Record<string, string>
+) {
+  const url = new URL(redirectTo, appUrl);
+  Object.entries(params).forEach(([key, value]) => {
+    url.searchParams.set(key, value);
+  });
+  return NextResponse.redirect(url);
+}
+
+export async function GET(request: NextRequest) {
+  const appUrl =
+    process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+  const { searchParams } = new URL(request.url);
+  const code = searchParams.get("code");
+  const stateParams = searchParams.get("state");
+  const providerError = searchParams.get("error");
+
+  if (!stateParams) {
+    return buildRedirectUrl(appUrl, "/settings", {
+      connected: "false",
+      error: "missing_state",
+    });
+  }
+
+  const pkceCookieName = getPkceCookieName(stateParams);
+
+  try {
+    const state = verifyOAuthState(stateParams);
+    const redirectTo = state?.redirectTo || `${appUrl}/settings`;
+    const codeVerifier =
+      state.channelType === ChannelTypeEnum.TWITTER
+        ? request.cookies.get(pkceCookieName)?.value
+        : undefined;
+
+    if (providerError) {
+      const response = buildRedirectUrl(appUrl, redirectTo, {
+        connected: "false",
+        error: providerError,
+      });
+      response.cookies.delete(pkceCookieName);
+      return response;
+    }
+
+    if (!code) {
+      const response = buildRedirectUrl(appUrl, redirectTo, {
+        connected: "false",
+        error: "missing_code",
+      });
+      response.cookies.delete(pkceCookieName);
+      return response;
+    }
+
+    const user = await getCurrentUser();
+    if (!user || user._id.toString() !== state.userId) {
+      const response = buildRedirectUrl(appUrl, redirectTo, {
+        connected: "false",
+        error: "missing_user",
+      });
+      response.cookies.delete(pkceCookieName);
+      return response;
+    }
+
+    const provider = getOAuthProvider(state.channelType) as OAuthProvider;
+    const redirectUri = `${appUrl}/api/channel/callback`;
+
+    const token = await provider.exchangeCodeForToken({
+      code,
+      redirectUri,
+      codeVerifier,
+    });
+
+    const profile = await provider.getProfile({
+      accessToken: token.accessToken,
+    });
+
+    await UserChannel.findOneAndUpdate(
+      {
+        user_id: user._id,
+        channel_type_id: state.channelTypeId,
+      },
+      {
+        $set: {
+          organization_id: user.organizationId ?? null,
+          provider_account_id: profile.providerAccountId ?? null,
+          handle: profile.handle ?? null,
+          profile_image: profile.profileImage ?? null,
+          access_token: encrypt(token.accessToken),
+          refresh_token: encrypt(token.refreshToken ?? null),
+          token_expires_at: token.expiresAt ? new Date(token.expiresAt) : null,
+          is_connected: true,
+          is_active: true,
+        },
+      },
+      { upsert: true, new: true }
+    );
+
+    const response = buildRedirectUrl(appUrl, redirectTo, {
+      connected: "true",
+      channelType: state.channelType,
+    });
+    response.cookies.delete(pkceCookieName);
+    return response;
+  } catch (err) {
+    console.error("OAuth callback error:", err);
+    const response = buildRedirectUrl(appUrl, "/settings", {
+      connected: "false",
+      error: "oauth_callback_failed",
+    });
+    response.cookies.delete(pkceCookieName);
+    return response;
+  }
+}

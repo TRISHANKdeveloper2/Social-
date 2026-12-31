@@ -1,0 +1,168 @@
+import { NextRequest, NextResponse } from "next/server";
+import mongoose from "mongoose";
+import { z } from "zod";
+import {
+  PLAN_CONFIG,
+  PLAN_TYPES,
+  USER_ROLES,
+  USER_STATUS,
+  isSuperAdminRole,
+} from "@/lib/auth/constants";
+import { hashPassword } from "@/lib/auth/password";
+import { requireRole, serializeUser } from "@/lib/auth/session";
+import { Organization, User } from "@/lib/models";
+import { slugify } from "@/lib/serializers";
+
+export async function GET(request: NextRequest) {
+  try {
+    const { user, error } = await requireRole([
+      USER_ROLES.SUPER_ADMIN,
+      USER_ROLES.ADMIN,
+    ]);
+    if (error) return error;
+
+    const isSuper = isSuperAdminRole(user.role);
+    const search = request.nextUrl.searchParams.get("search")?.trim();
+    const roleFilter = request.nextUrl.searchParams.get("role");
+    const statusFilter = request.nextUrl.searchParams.get("status");
+
+    const query: Record<string, unknown> = isSuper
+      ? {}
+      : { organizationId: user.organizationId ?? null };
+
+    if (search) {
+      query.$or = [
+        { name: { $regex: search, $options: "i" } },
+        { email: { $regex: search, $options: "i" } },
+      ];
+    }
+    if (roleFilter && ["super_admin", "admin", "user"].includes(roleFilter)) {
+      query.role = roleFilter;
+    }
+    if (statusFilter && ["active", "suspended"].includes(statusFilter)) {
+      query.status = statusFilter;
+    }
+
+    const users = await User.find(query)
+      .populate("organizationId", "name slug plan status")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return NextResponse.json({
+      users: users.map((u) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const org = u.organizationId as any;
+        const isPopulated = org && typeof org === "object" && "name" in org;
+        return {
+          id: u._id.toString(),
+          name: u.name,
+          email: u.email,
+          role: u.role,
+          plan: u.plan,
+          status: u.status,
+          avatarUrl: u.avatarUrl ?? null,
+          organizationId: isPopulated
+            ? org._id.toString()
+            : u.organizationId
+            ? u.organizationId.toString()
+            : null,
+          organizationName: isPopulated ? org.name : null,
+          lastLoginAt: u.lastLoginAt ? new Date(u.lastLoginAt).toISOString() : null,
+          createdAt: new Date(u.createdAt).toISOString(),
+        };
+      }),
+    });
+  } catch (err) {
+    console.error("Admin list users error:", err);
+    return NextResponse.json(
+      { error: "Failed to fetch users" },
+      { status: 500 }
+    );
+  }
+}
+
+const createUserSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(6).max(128),
+  role: z.enum(["super_admin", "admin", "user"]).optional(),
+  plan: z.enum(["free", "pro", "premium"]).optional(),
+  organizationId: z.string().optional().nullable(),
+});
+
+export async function POST(request: NextRequest) {
+  try {
+    const { user: actor, error } = await requireRole([
+      USER_ROLES.SUPER_ADMIN,
+      USER_ROLES.ADMIN,
+    ]);
+    if (error) return error;
+
+    const body = await request.json();
+    const parsed = createUserSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid input" },
+        { status: 400 }
+      );
+    }
+
+    const isSuper = isSuperAdminRole(actor.role);
+    const { name, email, password } = parsed.data;
+    const role = isSuper ? parsed.data.role || USER_ROLES.USER : USER_ROLES.USER;
+    const plan = isSuper ? parsed.data.plan || PLAN_TYPES.FREE : actor.plan;
+
+    const existing = await User.findOne({ email }).lean();
+    if (existing) {
+      return NextResponse.json(
+        { error: "Email is already registered" },
+        { status: 409 }
+      );
+    }
+
+    let targetOrgId: mongoose.Types.ObjectId | null = actor.organizationId ?? null;
+    if (isSuper) {
+      if (parsed.data.organizationId && mongoose.isValidObjectId(parsed.data.organizationId)) {
+        targetOrgId = new mongoose.Types.ObjectId(parsed.data.organizationId);
+      } else {
+        targetOrgId = null;
+      }
+    }
+
+    const passwordHash = await hashPassword(password);
+    const newUser = await User.create({
+      name,
+      email,
+      passwordHash,
+      role,
+      plan,
+      status: USER_STATUS.ACTIVE,
+      organizationId: targetOrgId,
+    });
+
+    // Create a workspace if super_admin created user without specifying org
+    if (!newUser.organizationId) {
+      const limits = PLAN_CONFIG[newUser.plan];
+      const org = await Organization.create({
+        name: `${newUser.name}'s Workspace`,
+        slug: `${slugify(newUser.name)}-${newUser._id.toString().slice(-6)}`,
+        ownerId: newUser._id,
+        plan: newUser.plan,
+        status: USER_STATUS.ACTIVE,
+        maxUsers: limits.maxUsers,
+        maxChannels: limits.maxChannels,
+        maxScheduledPosts: limits.maxScheduledPosts,
+      });
+      newUser.organizationId = org._id;
+      await newUser.save();
+    }
+
+    return NextResponse.json({ user: serializeUser(newUser) }, { status: 201 });
+  } catch (err) {
+    console.error("Admin create user error:", err);
+    return NextResponse.json(
+      { error: "Failed to create user" },
+      { status: 500 }
+    );
+  }
+}

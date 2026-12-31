@@ -1,0 +1,866 @@
+"use client";
+
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Building2,
+  CalendarClock,
+  CheckCircle2,
+  Layers,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/components/auth-provider";
+import { formatRoleLabel } from "@/components/user-menu";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+interface AdminUserRow {
+  id: string;
+  name: string;
+  email: string;
+  role: "super_admin" | "admin" | "user";
+  plan: "free" | "pro" | "premium";
+  status: "active" | "suspended";
+  organizationId: string | null;
+  organizationName: string | null;
+  createdAt: string;
+}
+
+interface AdminOrgRow {
+  id: string;
+  name: string;
+  slug: string;
+  plan: "free" | "pro" | "premium";
+  status: "active" | "suspended";
+  memberCount: number;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  createdAt: string;
+}
+
+interface AdminChannelRow {
+  id: string;
+  type: string;
+  name: string;
+  color: string;
+  character_limit: number;
+  is_enabled: boolean;
+}
+
+export default function AdminPage() {
+  const { user, isLoading } = useAuth();
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [isCreateUserOpen, setIsCreateUserOpen] = useState(false);
+  const [newUserName, setNewUserName] = useState("");
+  const [newUserEmail, setNewUserEmail] = useState("");
+  const [newUserPassword, setNewUserPassword] = useState("");
+  const [newUserRole, setNewUserRole] = useState<"user" | "admin" | "super_admin">("user");
+  const [newUserPlan, setNewUserPlan] = useState<"free" | "pro" | "premium">("free");
+
+  const [isCreateOrgOpen, setIsCreateOrgOpen] = useState(false);
+  const [newOrgName, setNewOrgName] = useState("");
+  const [newOrgOwnerEmail, setNewOrgOwnerEmail] = useState("");
+  const [newOrgPlan, setNewOrgPlan] = useState<"free" | "pro" | "premium">("free");
+
+  const isSuperAdmin = user?.role === "super_admin";
+  const isAdmin = isSuperAdmin || user?.role === "admin";
+
+  const { data: overviewData } = useQuery({
+    queryKey: ["admin-overview"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/overview");
+      if (!res.ok) throw new Error("Failed to load overview");
+      return res.json();
+    },
+    enabled: isAdmin,
+  });
+
+  const { data: usersData, isPending: usersLoading } = useQuery({
+    queryKey: ["admin-users", search],
+    queryFn: async () => {
+      const qs = search.trim()
+        ? `?search=${encodeURIComponent(search.trim())}`
+        : "";
+      const res = await fetch(`/api/admin/users${qs}`);
+      if (!res.ok) throw new Error("Failed to load users");
+      return res.json() as Promise<{ users: AdminUserRow[] }>;
+    },
+    enabled: isAdmin,
+  });
+
+  const { data: orgsData } = useQuery({
+    queryKey: ["admin-orgs"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/organizations");
+      if (!res.ok) throw new Error("Failed to load organizations");
+      return res.json() as Promise<{ organizations: AdminOrgRow[] }>;
+    },
+    enabled: isSuperAdmin,
+  });
+
+  const { data: channelsData } = useQuery({
+    queryKey: ["admin-channels"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/channels");
+      if (!res.ok) throw new Error("Failed to load channels");
+      return res.json() as Promise<{ channels: AdminChannelRow[] }>;
+    },
+    enabled: isSuperAdmin,
+  });
+
+  const updateUserMutation = useMutation({
+    mutationFn: async ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Partial<Pick<AdminUserRow, "role" | "plan" | "status">>;
+    }) => {
+      const res = await fetch(`/api/admin/users/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update user");
+      return data;
+    },
+    onSuccess: () => {
+      toast.success("User updated");
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const deleteUserMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to delete user");
+      return data;
+    },
+    onSuccess: () => {
+      toast.success("User deleted");
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const createUserMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newUserName,
+          email: newUserEmail,
+          password: newUserPassword,
+          role: newUserRole,
+          plan: newUserPlan,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to create user");
+      return data;
+    },
+    onSuccess: () => {
+      toast.success("User created");
+      setIsCreateUserOpen(false);
+      setNewUserName("");
+      setNewUserEmail("");
+      setNewUserPassword("");
+      setNewUserRole("user");
+      setNewUserPlan("free");
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const createOrgMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/admin/organizations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newOrgName,
+          ownerEmail: newOrgOwnerEmail.trim() || undefined,
+          plan: newOrgPlan,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to create organization");
+      return data;
+    },
+    onSuccess: () => {
+      toast.success("Organization created");
+      setIsCreateOrgOpen(false);
+      setNewOrgName("");
+      setNewOrgOwnerEmail("");
+      setNewOrgPlan("free");
+      queryClient.invalidateQueries({ queryKey: ["admin-orgs"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const updateOrgMutation = useMutation({
+    mutationFn: async (payload: {
+      id: string;
+      plan?: "free" | "pro" | "premium";
+      status?: "active" | "suspended";
+    }) => {
+      const res = await fetch("/api/admin/organizations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update organization");
+      return data;
+    },
+    onSuccess: () => {
+      toast.success("Organization updated");
+      queryClient.invalidateQueries({ queryKey: ["admin-orgs"] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const updateChannelMutation = useMutation({
+    mutationFn: async (payload: {
+      id: string;
+      is_enabled?: boolean;
+      character_limit?: number;
+    }) => {
+      const res = await fetch("/api/admin/channels", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update channel");
+      return data;
+    },
+    onSuccess: () => {
+      toast.success("Channel settings updated");
+      queryClient.invalidateQueries({ queryKey: ["admin-channels"] });
+      queryClient.invalidateQueries({ queryKey: ["channels"] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Spinner />
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <Card className="max-w-lg mx-auto my-12">
+        <CardHeader>
+          <CardTitle>Access Denied</CardTitle>
+          <CardDescription>
+            This panel is restricted to Admin and Super Admin accounts.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  const stats = overviewData?.stats;
+
+  return (
+    <div className="w-full max-w-6xl mx-auto py-4 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="size-6 text-primary" />
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {isSuperAdmin ? "Super Admin Dashboard" : "Admin Dashboard"}
+            </h1>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isSuperAdmin
+              ? "Manage all tenants, users, subscription plans, and platform channels."
+              : "Manage users and activity inside your organization workspace."}
+          </p>
+        </div>
+        <Badge variant="secondary" className="text-xs px-3 py-1">
+          {formatRoleLabel(user?.role)}
+        </Badge>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+            <Users className="size-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats?.totalUsers ?? 0}</div>
+            <p className="text-xs text-muted-foreground">
+              {stats?.activeUsers ?? 0} active · {stats?.adminCount ?? 0} admins
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">Organizations</CardTitle>
+            <Building2 className="size-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {stats?.totalOrganizations ?? 0}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {overviewData?.scope === "global" ? "All workspaces" : "Your workspace"}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">Scheduled Posts</CardTitle>
+            <CalendarClock className="size-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats?.totalPosts ?? 0}</div>
+            <p className="text-xs text-muted-foreground">
+              {stats?.postsByStatus?.queue ?? 0} queued ·{" "}
+              {stats?.postsByStatus?.published ?? 0} published
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">Connected Channels</CardTitle>
+            <Layers className="size-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {stats?.connectedChannels ?? 0}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {stats?.enabledChannelTypes ?? 0} platforms enabled
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Tabs defaultValue="users">
+        <TabsList>
+          <TabsTrigger value="users">Users</TabsTrigger>
+          {isSuperAdmin && (
+            <>
+              <TabsTrigger value="organizations">Organizations</TabsTrigger>
+              <TabsTrigger value="channels">Channel Platforms</TabsTrigger>
+            </>
+          )}
+        </TabsList>
+
+        <TabsContent value="users" className="mt-4">
+          <Card>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>Users</CardTitle>
+                <CardDescription>
+                  Create accounts, assign roles, plans, and manage access.
+                </CardDescription>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search className="size-4 absolute left-2.5 top-2.5 text-muted-foreground" />
+                  <Input
+                    placeholder="Search users..."
+                    className="pl-8 w-52"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+                <Button onClick={() => setIsCreateUserOpen(true)} className="gap-1.5">
+                  <Plus className="size-4" />
+                  Add User
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="overflow-x-auto">
+              {usersLoading ? (
+                <div className="flex justify-center py-8">
+                  <Spinner />
+                </div>
+              ) : (
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-muted-foreground">
+                      <th className="py-2.5 pr-4 font-medium">User</th>
+                      <th className="py-2.5 pr-4 font-medium">Workspace</th>
+                      <th className="py-2.5 pr-4 font-medium">Role</th>
+                      <th className="py-2.5 pr-4 font-medium">Plan</th>
+                      <th className="py-2.5 pr-4 font-medium">Status</th>
+                      <th className="py-2.5 text-right font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(usersData?.users ?? []).map((row) => {
+                      const isSelf = row.id === user?.id;
+                      return (
+                        <tr key={row.id} className="border-b last:border-0">
+                          <td className="py-3 pr-4">
+                            <div className="font-medium">{row.name}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {row.email}
+                            </div>
+                          </td>
+                          <td className="py-3 pr-4 text-muted-foreground">
+                            {row.organizationName || "—"}
+                          </td>
+                          <td className="py-3 pr-4">
+                            {isSuperAdmin && !isSelf ? (
+                              <Select
+                                value={row.role}
+                                onValueChange={(val) =>
+                                  updateUserMutation.mutate({
+                                    id: row.id,
+                                    payload: {
+                                      role: val as AdminUserRow["role"],
+                                    },
+                                  })
+                                }
+                              >
+                                <SelectTrigger className="w-36 h-8">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="user">User</SelectItem>
+                                  <SelectItem value="admin">Admin</SelectItem>
+                                  <SelectItem value="super_admin">
+                                    Super Admin
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <Badge variant="secondary">
+                                {formatRoleLabel(row.role)}
+                              </Badge>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4">
+                            {isSuperAdmin ? (
+                              <Select
+                                value={row.plan}
+                                onValueChange={(val) =>
+                                  updateUserMutation.mutate({
+                                    id: row.id,
+                                    payload: {
+                                      plan: val as AdminUserRow["plan"],
+                                    },
+                                  })
+                                }
+                              >
+                                <SelectTrigger className="w-28 h-8 capitalize">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="free">Free</SelectItem>
+                                  <SelectItem value="pro">Pro</SelectItem>
+                                  <SelectItem value="premium">Premium</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <Badge variant="outline" className="capitalize">
+                                {row.plan}
+                              </Badge>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4">
+                            <Button
+                              size="sm"
+                              variant={
+                                row.status === "active" ? "outline" : "destructive"
+                              }
+                              disabled={isSelf}
+                              onClick={() =>
+                                updateUserMutation.mutate({
+                                  id: row.id,
+                                  payload: {
+                                    status:
+                                      row.status === "active"
+                                        ? "suspended"
+                                        : "active",
+                                  },
+                                })
+                              }
+                            >
+                              {row.status === "active" ? (
+                                <>
+                                  <CheckCircle2 className="size-3.5 mr-1 text-emerald-600" />
+                                  Active
+                                </>
+                              ) : (
+                                "Suspended"
+                              )}
+                            </Button>
+                          </td>
+                          <td className="py-3 text-right">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              disabled={isSelf}
+                              onClick={() => deleteUserMutation.mutate(row.id)}
+                              aria-label={`Delete ${row.email}`}
+                            >
+                              <Trash2 className="size-4 text-destructive" />
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {(usersData?.users ?? []).length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="py-8 text-center text-muted-foreground"
+                        >
+                          No users found.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {isSuperAdmin && (
+          <TabsContent value="organizations" className="mt-4">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Organizations (Tenants)</CardTitle>
+                  <CardDescription>
+                    Manage customer workspaces, subscription plans, and access.
+                  </CardDescription>
+                </div>
+                <Button onClick={() => setIsCreateOrgOpen(true)} className="gap-1.5">
+                  <Plus className="size-4" />
+                  New Organization
+                </Button>
+              </CardHeader>
+              <CardContent className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-muted-foreground">
+                      <th className="py-2.5 pr-4 font-medium">Workspace</th>
+                      <th className="py-2.5 pr-4 font-medium">Owner</th>
+                      <th className="py-2.5 pr-4 font-medium">Members</th>
+                      <th className="py-2.5 pr-4 font-medium">Plan</th>
+                      <th className="py-2.5 font-medium">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(orgsData?.organizations ?? []).map((org) => (
+                      <tr key={org.id} className="border-b last:border-0">
+                        <td className="py-3 pr-4">
+                          <div className="font-medium">{org.name}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {org.slug}
+                          </div>
+                        </td>
+                        <td className="py-3 pr-4">
+                          <div>{org.ownerName || "—"}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {org.ownerEmail || ""}
+                          </div>
+                        </td>
+                        <td className="py-3 pr-4">{org.memberCount}</td>
+                        <td className="py-3 pr-4">
+                          <Select
+                            value={org.plan}
+                            onValueChange={(val) =>
+                              updateOrgMutation.mutate({
+                                id: org.id,
+                                plan: val as AdminOrgRow["plan"],
+                              })
+                            }
+                          >
+                            <SelectTrigger className="w-28 h-8 capitalize">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="free">Free</SelectItem>
+                              <SelectItem value="pro">Pro</SelectItem>
+                              <SelectItem value="premium">Premium</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </td>
+                        <td className="py-3">
+                          <Button
+                            size="sm"
+                            variant={
+                              org.status === "active" ? "outline" : "destructive"
+                            }
+                            onClick={() =>
+                              updateOrgMutation.mutate({
+                                id: org.id,
+                                status:
+                                  org.status === "active"
+                                    ? "suspended"
+                                    : "active",
+                              })
+                            }
+                          >
+                            {org.status === "active" ? "Active" : "Suspended"}
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
+
+        {isSuperAdmin && (
+          <TabsContent value="channels" className="mt-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Channel Platforms</CardTitle>
+                <CardDescription>
+                  Enable or disable supported social platforms across the SaaS.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {(channelsData?.channels ?? []).map((channel) => (
+                  <div
+                    key={channel.id}
+                    className="flex items-center justify-between rounded-lg border p-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className="size-3.5 rounded-full shrink-0"
+                        style={{ backgroundColor: channel.color }}
+                      />
+                      <div>
+                        <p className="font-medium text-sm">{channel.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {channel.type} · Limit {channel.character_limit} chars
+                        </p>
+                      </div>
+                    </div>
+                    <Switch
+                      checked={channel.is_enabled}
+                      onCheckedChange={(checked) =>
+                        updateChannelMutation.mutate({
+                          id: channel.id,
+                          is_enabled: checked,
+                        })
+                      }
+                    />
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
+      </Tabs>
+
+      {/* Create User Dialog */}
+      <Dialog open={isCreateUserOpen} onOpenChange={setIsCreateUserOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add New User</DialogTitle>
+            <DialogDescription>
+              Create a new account directly from the admin panel.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Name</Label>
+              <Input
+                value={newUserName}
+                onChange={(e) => setNewUserName(e.target.value)}
+                placeholder="Full name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Email</Label>
+              <Input
+                type="email"
+                value={newUserEmail}
+                onChange={(e) => setNewUserEmail(e.target.value)}
+                placeholder="user@example.com"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Password</Label>
+              <Input
+                type="password"
+                value={newUserPassword}
+                onChange={(e) => setNewUserPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+              />
+            </div>
+            {isSuperAdmin && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>Role</Label>
+                  <Select
+                    value={newUserRole}
+                    onValueChange={(v) =>
+                      setNewUserRole(v as "user" | "admin" | "super_admin")
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="user">User</SelectItem>
+                      <SelectItem value="admin">Admin</SelectItem>
+                      <SelectItem value="super_admin">Super Admin</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Plan</Label>
+                  <Select
+                    value={newUserPlan}
+                    onValueChange={(v) =>
+                      setNewUserPlan(v as "free" | "pro" | "premium")
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="free">Free</SelectItem>
+                      <SelectItem value="pro">Pro</SelectItem>
+                      <SelectItem value="premium">Premium</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsCreateUserOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => createUserMutation.mutate()}
+              disabled={createUserMutation.isPending}
+            >
+              {createUserMutation.isPending ? <Spinner className="mr-2" /> : null}
+              Create User
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create Organization Dialog */}
+      <Dialog open={isCreateOrgOpen} onOpenChange={setIsCreateOrgOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New Organization</DialogTitle>
+            <DialogDescription>
+              Create a new SaaS tenant workspace.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Workspace Name</Label>
+              <Input
+                value={newOrgName}
+                onChange={(e) => setNewOrgName(e.target.value)}
+                placeholder="Acme Agency"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Owner Email (optional)</Label>
+              <Input
+                type="email"
+                value={newOrgOwnerEmail}
+                onChange={(e) => setNewOrgOwnerEmail(e.target.value)}
+                placeholder="owner@example.com"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Plan</Label>
+              <Select
+                value={newOrgPlan}
+                onValueChange={(v) =>
+                  setNewOrgPlan(v as "free" | "pro" | "premium")
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="free">Free</SelectItem>
+                  <SelectItem value="pro">Pro</SelectItem>
+                  <SelectItem value="premium">Premium</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsCreateOrgOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => createOrgMutation.mutate()}
+              disabled={createOrgMutation.isPending}
+            >
+              {createOrgMutation.isPending ? <Spinner className="mr-2" /> : null}
+              Create Organization
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
