@@ -87,7 +87,7 @@ export default function DashboardHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/85 px-3 backdrop-blur-md sm:px-5">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/50 dark:border-white/10 liquid-glass-strong px-3 sm:px-5">
         {/* Left: Sidebar trigger + Title */}
         <div className="flex items-center gap-2.5 min-w-0">
           <SidebarTrigger className="size-8 shrink-0" />

@@ -25,7 +25,7 @@ export default function MobileBottomNav() {
     <>
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur-md md:hidden pb-safe"
+        className="fixed inset-x-3 bottom-3 z-40 rounded-2xl liquid-glass-strong border md:hidden pb-safe shadow-xl shadow-black/10"
       >
         <div className="grid h-16 grid-cols-5 items-center px-1">
           {leftItems.map((item) => {

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
+import FloatingSocial3D, { AmbientGlassBackground } from "@/components/floating-social-3d";
 
 function SignInForm() {
   const router = useRouter();
@@ -132,11 +133,14 @@ function SignInForm() {
 
 export default function SignInPage() {
   return (
-    <div className="min-h-screen grid lg:grid-cols-2 bg-background">
+    <div className="ambient-canvas min-h-screen grid lg:grid-cols-2">
+      <AmbientGlassBackground />
+
       {/* Left Showcase Panel (Desktop) */}
-      <aside className="hidden lg:flex flex-col justify-between bg-zinc-950 text-zinc-100 p-10 xl:p-14 border-r border-border">
-        <Link href="/" className="inline-flex items-center gap-2.5 text-zinc-100">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-zinc-100 text-zinc-950">
+      <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-zinc-950/92 text-zinc-100 p-10 xl:p-14 border-r border-white/10">
+        <FloatingSocial3D variant="auth" />
+        <Link href="/" className="relative z-10 inline-flex items-center gap-2.5 text-zinc-100">
+          <div className="flex size-8 items-center justify-center rounded-lg bg-zinc-100 text-zinc-950 shadow-sm">
             <svg viewBox="0 0 24 24" fill="none" className="size-[18px]" aria-hidden="true">
               <rect x="3.5" y="4.5" width="17" height="15" rx="3.5" stroke="currentColor" strokeWidth="2" />
               <path d="M3.5 9.5H20.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -146,22 +150,22 @@ export default function SignInPage() {
           <span className="text-[15px] font-semibold tracking-tight">Lemon.ai</span>
         </Link>
 
-        <div className="max-w-md space-y-8">
+        <div className="relative z-10 max-w-md space-y-8">
           <div>
             <h2 className="text-3xl font-semibold tracking-tight leading-tight text-white">
               Your entire social calendar, finally under control.
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-zinc-400">
+            <p className="mt-3 text-sm leading-relaxed text-zinc-300/80">
               Plan campaigns, draft posts with AI, and schedule across every channel from one fast, responsive workspace.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5 space-y-3">
-            <div className="flex items-center justify-between text-xs text-zinc-400">
-              <span className="inline-flex items-center gap-1.5 font-medium text-zinc-200">
+          <div className="rounded-2xl border border-white/15 bg-white/[0.06] backdrop-blur-2xl p-5 space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_20px_50px_rgba(0,0,0,0.45)]">
+            <div className="flex items-center justify-between text-xs text-zinc-300">
+              <span className="inline-flex items-center gap-1.5 font-medium text-white">
                 <Calendar className="size-3.5" /> Upcoming Queue
               </span>
-              <span className="font-mono">Today</span>
+              <span className="font-mono text-zinc-400">Today</span>
             </div>
             {[
               { time: "09:30 AM", title: "Product launch announcement", channel: "LinkedIn" },
@@ -170,43 +174,48 @@ export default function SignInPage() {
             ].map((post) => (
               <div
                 key={post.title}
-                className="flex items-center justify-between gap-3 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2.5"
+                className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/25 backdrop-blur-md px-3 py-2.5"
               >
                 <div className="min-w-0">
                   <p className="truncate text-xs font-medium text-zinc-100">{post.title}</p>
-                  <p className="text-[11px] text-zinc-500">{post.channel}</p>
+                  <p className="text-[11px] text-zinc-400">{post.channel}</p>
                 </div>
-                <span className="shrink-0 text-[11px] font-mono text-zinc-400">{post.time}</span>
+                <span className="shrink-0 text-[11px] font-mono text-zinc-300">{post.time}</span>
               </div>
             ))}
           </div>
 
-          <div className="grid grid-cols-3 gap-4 text-xs text-zinc-400">
+          <div className="grid grid-cols-3 gap-4 text-xs text-zinc-300">
             <div className="flex items-center gap-1.5">
-              <Sparkles className="size-3.5 text-zinc-200 shrink-0" />
+              <Sparkles className="size-3.5 text-white shrink-0" />
               <span>AI Assistant</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <Layers className="size-3.5 text-zinc-200 shrink-0" />
+              <Layers className="size-3.5 text-white shrink-0" />
               <span>Workspaces</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="size-3.5 text-zinc-200 shrink-0" />
+              <CheckCircle2 className="size-3.5 text-white shrink-0" />
               <span>Auto Publish</span>
             </div>
           </div>
         </div>
 
-        <p className="text-xs text-zinc-500">
+        <p className="relative z-10 text-xs text-zinc-500">
           © {new Date().getFullYear()} Lemon.ai · Built for modern teams
         </p>
       </aside>
 
       {/* Right Form Panel */}
-      <main className="flex min-h-screen items-center justify-center px-4 py-10 sm:px-8">
-        <Suspense fallback={<Spinner />}>
-          <SignInForm />
-        </Suspense>
+      <main className="relative flex min-h-screen items-center justify-center px-4 py-10 sm:px-8 overflow-hidden">
+        <div className="lg:hidden">
+          <FloatingSocial3D variant="dashboard" />
+        </div>
+        <div className="relative z-10 w-full max-w-md rounded-3xl liquid-glass p-6 sm:p-8 flex justify-center">
+          <Suspense fallback={<Spinner />}>
+            <SignInForm />
+          </Suspense>
+        </div>
       </main>
     </div>
   );

@@ -78,7 +78,7 @@ const SchedulePageContent = () => {
   return (
     <div className="flex flex-col min-h-full">
       {/* Page Top Header + KPI Strip */}
-      <div className="border-b border-border px-4 py-4 sm:px-6 space-y-4">
+      <div className="border-b border-white/40 dark:border-white/10 bg-white/25 dark:bg-white/[0.02] backdrop-blur-sm px-4 py-4 sm:px-6 space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
@@ -90,7 +90,7 @@ const SchedulePageContent = () => {
           </div>
 
           <div className="flex items-center gap-2 self-start sm:self-auto">
-            <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5">
+            <div className="inline-flex rounded-xl liquid-glass p-0.5">
               {(
                 [
                   { id: "calendar", label: "Calendar", icon: CalendarIcon },
@@ -110,7 +110,7 @@ const SchedulePageContent = () => {
                       setActiveView(item.id as ViewType);
                     }}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all",
+                      "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all",
                       isActive
                         ? "bg-background text-foreground shadow-xs"
                         : "text-muted-foreground hover:text-foreground"
@@ -125,7 +125,7 @@ const SchedulePageContent = () => {
 
             <Button
               size="sm"
-              className="h-8 gap-1.5 sm:hidden"
+              className="h-8 gap-1.5 sm:hidden rounded-full"
               onClick={() => setCreatePostModalOpen(true)}
             >
               <Plus className="size-3.5" />
@@ -144,10 +144,8 @@ const SchedulePageContent = () => {
                 type="button"
                 onClick={() => handleKpiClick(kpi.key)}
                 className={cn(
-                  "flex items-center justify-between rounded-xl border bg-card px-3.5 py-3 text-left transition-all hover:border-foreground/20",
-                  isSelected
-                    ? "border-primary ring-1 ring-primary/20 bg-primary/[0.03]"
-                    : "border-border"
+                  "flex items-center justify-between rounded-2xl liquid-glass-card px-3.5 py-3 text-left",
+                  isSelected && "border-primary/60 ring-2 ring-primary/25"
                 )}
               >
                 <div className="min-w-0">

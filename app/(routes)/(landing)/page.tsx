@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/accordion";
 import { ChannelTypeEnum, getChannelIcon } from "@/constants/channels";
 import { PLAN_CONFIG, type PlanType } from "@/lib/auth/constants";
+import FloatingSocial3D, { AmbientGlassBackground } from "@/components/floating-social-3d";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -117,9 +118,11 @@ export default function LandingPage() {
   const [previewTab, setPreviewTab] = useState<PreviewTab>("calendar");
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
-      {/* Sticky Navigation */}
-      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
+    <div className="ambient-canvas min-h-screen text-foreground flex flex-col">
+      <AmbientGlassBackground />
+
+      {/* Sticky Liquid Glass Navigation */}
+      <header className="sticky top-0 z-40 border-b border-white/50 dark:border-white/10 liquid-glass-strong">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="shrink-0">
             <Logo />
@@ -169,13 +172,13 @@ export default function LandingPage() {
                 <Button
                   variant="outline"
                   size="icon"
-                  className="md:hidden"
+                  className="md:hidden liquid-glass"
                   aria-label="Open menu"
                 >
                   <Menu className="size-4" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="right" className="w-[290px] sm:w-[320px] p-0 flex flex-col">
+              <SheetContent side="right" className="w-[290px] sm:w-[320px] p-0 flex flex-col liquid-glass-strong">
                 <SheetHeader className="text-left px-5 py-4 border-b">
                   <SheetTitle>
                     <Logo />
@@ -193,7 +196,7 @@ export default function LandingPage() {
                     </a>
                   ))}
                 </nav>
-                <div className="mt-auto border-t px-4 pt-4 pb-6 pb-safe flex flex-col gap-2.5">
+                <div className="mt-auto border-t border-white/40 dark:border-white/10 px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] flex flex-col gap-2.5">
                   {!isSignedIn ? (
                     <>
                       <Button asChild variant="outline" className="w-full h-10">
@@ -222,9 +225,10 @@ export default function LandingPage() {
       </header>
 
       <main className="flex-1">
-        {/* Hero Section */}
-        <section className="relative border-b border-border/60">
-          <div className="mx-auto max-w-6xl px-4 pb-16 pt-14 sm:px-6 sm:pb-24 sm:pt-20">
+        {/* Hero Section with 3D Floating Social Icons */}
+        <section className="relative overflow-hidden border-b border-white/40 dark:border-white/10">
+          <FloatingSocial3D variant="hero" />
+          <div className="relative z-10 mx-auto max-w-6xl px-4 pb-16 pt-20 sm:px-6 sm:pb-24 sm:pt-20">
             <div className="mx-auto max-w-3xl text-center">
               <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl md:text-6xl leading-[1.08]">
                 Plan, draft, and schedule social content from one workspace
@@ -237,52 +241,52 @@ export default function LandingPage() {
               <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
                 {!isSignedIn ? (
                   <>
-                    <Button asChild size="lg" className="h-11 px-6 text-sm font-medium">
+                    <Button asChild size="lg" className="h-11 px-6 text-sm font-medium rounded-full shadow-lg shadow-primary/20">
                       <Link href="/sign-up">
                         Start scheduling free
                         <ArrowRight className="ml-2 size-4" />
                       </Link>
                     </Button>
-                    <Button asChild variant="outline" size="lg" className="h-11 px-6 text-sm font-medium">
+                    <Button asChild variant="outline" size="lg" className="h-11 px-6 text-sm font-medium rounded-full liquid-glass hover:bg-white/80 dark:hover:bg-white/10">
                       <Link href="/sign-in">Sign in to workspace</Link>
                     </Button>
                   </>
                 ) : (
                   <>
-                    <Button asChild size="lg" className="h-11 px-6 text-sm font-medium">
+                    <Button asChild size="lg" className="h-11 px-6 text-sm font-medium rounded-full shadow-lg shadow-primary/20">
                       <Link href="/schedule">
                         Go to schedule
                         <ArrowRight className="ml-2 size-4" />
                       </Link>
                     </Button>
-                    <Button asChild variant="outline" size="lg" className="h-11 px-6 text-sm font-medium">
+                    <Button asChild variant="outline" size="lg" className="h-11 px-6 text-sm font-medium rounded-full liquid-glass hover:bg-white/80 dark:hover:bg-white/10">
                       <Link href="/ideas">Open ideas board</Link>
                     </Button>
                   </>
                 )}
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-muted-foreground sm:text-sm">
-                <span className="inline-flex items-center gap-1.5">
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground sm:text-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-full liquid-glass px-3 py-1">
                   <Check className="size-3.5 text-primary" />
                   7+ social channels
                 </span>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full liquid-glass px-3 py-1">
                   <Check className="size-3.5 text-primary" />
                   AI drafting built in
                 </span>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full liquid-glass px-3 py-1">
                   <Check className="size-3.5 text-primary" />
                   Multi-workspace ready
                 </span>
               </div>
             </div>
 
-            {/* Interactive Product Preview Window */}
+            {/* Interactive Liquid Glass Product Preview Window */}
             <div className="mx-auto mt-12 max-w-5xl sm:mt-16">
-              <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-foreground/[0.04] dark:shadow-black/40">
+              <div className="overflow-hidden rounded-3xl liquid-glass">
                 {/* Browser/App Chrome Bar */}
-                <div className="flex flex-col gap-3 border-b border-border bg-muted/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 border-b border-white/50 dark:border-white/10 bg-white/30 dark:bg-white/[0.04] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-2">
                     <span className="size-2.5 rounded-full bg-border" />
                     <span className="size-2.5 rounded-full bg-border" />
@@ -461,7 +465,7 @@ export default function LandingPage() {
         </section>
 
         {/* Platforms Strip */}
-        <section id="platforms" className="border-b border-border/60 bg-muted/25">
+        <section id="platforms" className="border-b border-white/40 dark:border-white/10 bg-white/25 dark:bg-white/[0.02] backdrop-blur-sm">
           <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
             <p className="text-center text-xs font-semibold uppercase tracking-widest text-muted-foreground">
               Connect and publish everywhere your audience lives
@@ -472,11 +476,11 @@ export default function LandingPage() {
                 return (
                   <div
                     key={platform.type}
-                    className="flex items-center justify-center gap-2.5 rounded-xl border border-border bg-card px-3 py-3 text-sm font-medium text-foreground transition-colors hover:border-foreground/25"
+                    className="flex items-center justify-center gap-2.5 rounded-2xl liquid-glass-card px-3 py-3 text-sm font-medium text-foreground"
                   >
                     {icon ? (
                       <div
-                        className="flex size-6 shrink-0 items-center justify-center rounded-md text-white"
+                        className="flex size-6 shrink-0 items-center justify-center rounded-md text-white shadow-xs"
                         style={{ backgroundColor: platform.color }}
                       >
                         <HugeiconsIcon icon={icon} color="currentColor" className="size-3.5" />
@@ -536,9 +540,9 @@ export default function LandingPage() {
             ].map((feature) => (
               <div
                 key={feature.title}
-                className="group rounded-2xl border border-border bg-card p-6 transition-all hover:border-foreground/20 hover:shadow-sm"
+                className="group rounded-3xl liquid-glass-card p-6"
               >
-                <div className="mb-4 inline-flex size-10 items-center justify-center rounded-lg border border-border bg-muted/60 text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary">
+                <div className="mb-4 inline-flex size-10 items-center justify-center rounded-xl border border-white/60 dark:border-white/15 bg-white/60 dark:bg-white/10 text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary shadow-xs">
                   <feature.icon className="size-5" />
                 </div>
                 <h3 className="text-base font-semibold text-foreground">{feature.title}</h3>
@@ -551,7 +555,7 @@ export default function LandingPage() {
         </section>
 
         {/* Pricing Section */}
-        <section id="pricing" className="border-y border-border/60 bg-muted/25">
+        <section id="pricing" className="border-y border-white/40 dark:border-white/10 bg-white/25 dark:bg-white/[0.02] backdrop-blur-sm">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
             <div className="mx-auto max-w-2xl text-center">
               <h2 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
@@ -570,15 +574,13 @@ export default function LandingPage() {
                   <div
                     key={planKey}
                     className={cn(
-                      "relative flex flex-col rounded-2xl border bg-card p-6 sm:p-7 transition-shadow",
-                      isPopular
-                        ? "border-primary shadow-lg shadow-primary/10 ring-1 ring-primary/20"
-                        : "border-border"
+                      "relative flex flex-col rounded-3xl liquid-glass-card p-6 sm:p-7",
+                      isPopular && "ring-2 ring-primary/40 border-primary/40"
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-lg font-semibold text-foreground">{plan.name}</h3>
-                      {isPopular && <Badge className="text-[11px]">Most Popular</Badge>}
+                      {isPopular && <Badge className="text-[11px] rounded-full">Most Popular</Badge>}
                     </div>
                     <p className="mt-1.5 text-sm text-muted-foreground">{plan.description}</p>
                     <div className="mt-6 flex items-baseline gap-1">
@@ -588,7 +590,7 @@ export default function LandingPage() {
                       <span className="text-sm text-muted-foreground">/month</span>
                     </div>
 
-                    <ul className="mt-6 flex-1 space-y-3 border-t border-border pt-6">
+                    <ul className="mt-6 flex-1 space-y-3 border-t border-border/60 pt-6">
                       {plan.features.map((feature) => (
                         <li key={feature} className="flex items-start gap-2.5 text-sm text-foreground">
                           <Check className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -600,7 +602,7 @@ export default function LandingPage() {
                     <Button
                       asChild
                       variant={isPopular ? "default" : "outline"}
-                      className="mt-8 w-full"
+                      className="mt-8 w-full rounded-full"
                     >
                       <Link href="/sign-up">
                         Get started with {plan.name}
@@ -623,18 +625,20 @@ export default function LandingPage() {
               Quick answers about workspaces, scheduling, and supported platforms.
             </p>
           </div>
-          <Accordion type="single" collapsible className="mt-10 w-full">
-            {faqs.map((item, idx) => (
-              <AccordionItem key={item.q} value={`faq-${idx}`}>
-                <AccordionTrigger className="text-left text-sm sm:text-base font-medium">
-                  {item.q}
-                </AccordionTrigger>
-                <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
-                  {item.a}
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
+          <div className="mt-10 rounded-3xl liquid-glass px-5 py-2 sm:px-7">
+            <Accordion type="single" collapsible className="w-full">
+              {faqs.map((item, idx) => (
+                <AccordionItem key={item.q} value={`faq-${idx}`} className={idx === faqs.length - 1 ? "border-b-0" : ""}>
+                  <AccordionTrigger className="text-left text-sm sm:text-base font-medium">
+                    {item.q}
+                  </AccordionTrigger>
+                  <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
+                    {item.a}
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </div>
         </section>
 
         {/* Bottom CTA */}

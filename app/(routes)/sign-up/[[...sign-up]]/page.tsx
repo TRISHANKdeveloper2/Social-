@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
+import FloatingSocial3D, { AmbientGlassBackground } from "@/components/floating-social-3d";
 
 const highlights = [
   "Connect up to 7+ social channels in minutes",
@@ -66,11 +67,14 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-2 bg-background">
+    <div className="ambient-canvas min-h-screen grid lg:grid-cols-2">
+      <AmbientGlassBackground />
+
       {/* Left Showcase Panel (Desktop) */}
-      <aside className="hidden lg:flex flex-col justify-between bg-zinc-950 text-zinc-100 p-10 xl:p-14 border-r border-border">
-        <Link href="/" className="inline-flex items-center gap-2.5 text-zinc-100">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-zinc-100 text-zinc-950">
+      <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-zinc-950/92 text-zinc-100 p-10 xl:p-14 border-r border-white/10">
+        <FloatingSocial3D variant="auth" />
+        <Link href="/" className="relative z-10 inline-flex items-center gap-2.5 text-zinc-100">
+          <div className="flex size-8 items-center justify-center rounded-lg bg-zinc-100 text-zinc-950 shadow-sm">
             <svg viewBox="0 0 24 24" fill="none" className="size-[18px]" aria-hidden="true">
               <rect x="3.5" y="4.5" width="17" height="15" rx="3.5" stroke="currentColor" strokeWidth="2" />
               <path d="M3.5 9.5H20.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -80,20 +84,20 @@ export default function SignUpPage() {
           <span className="text-[15px] font-semibold tracking-tight">Lemon.ai</span>
         </Link>
 
-        <div className="max-w-md space-y-8">
+        <div className="relative z-10 max-w-md space-y-8">
           <div>
             <h2 className="text-3xl font-semibold tracking-tight leading-tight text-white">
               Start scheduling smarter in under two minutes.
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-zinc-400">
+            <p className="mt-3 text-sm leading-relaxed text-zinc-300/80">
               Create your private workspace and bring your content ideas, drafts, and publishing calendar together.
             </p>
           </div>
 
-          <ul className="space-y-3.5">
+          <ul className="space-y-3.5 rounded-2xl border border-white/15 bg-white/[0.06] backdrop-blur-2xl p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_20px_50px_rgba(0,0,0,0.45)]">
             {highlights.map((item) => (
-              <li key={item} className="flex items-start gap-3 text-sm text-zinc-300">
-                <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-100">
+              <li key={item} className="flex items-start gap-3 text-sm text-zinc-200">
+                <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-white/15 text-white">
                   <Check className="size-3" />
                 </span>
                 <span>{item}</span>
@@ -102,14 +106,18 @@ export default function SignUpPage() {
           </ul>
         </div>
 
-        <p className="text-xs text-zinc-500">
+        <p className="relative z-10 text-xs text-zinc-500">
           © {new Date().getFullYear()} Lemon.ai · Built for modern teams
         </p>
       </aside>
 
       {/* Right Form Panel */}
-      <main className="flex min-h-screen items-center justify-center px-4 py-10 sm:px-8">
-        <div className="w-full max-w-sm">
+      <main className="relative flex min-h-screen items-center justify-center px-4 py-10 sm:px-8 overflow-hidden">
+        <div className="lg:hidden">
+          <FloatingSocial3D variant="dashboard" />
+        </div>
+        <div className="relative z-10 w-full max-w-md rounded-3xl liquid-glass p-6 sm:p-8 flex justify-center">
+          <div className="w-full max-w-sm">
           <div className="mb-7">
             <Link href="/" className="inline-block mb-6 lg:hidden">
               <Logo />
@@ -207,6 +215,7 @@ export default function SignUpPage() {
               Sign in
             </Link>
           </p>
+          </div>
         </div>
       </main>
     </div>

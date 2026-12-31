@@ -76,7 +76,7 @@ export default function BillingPage() {
 
       {/* Usage Meters */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card className="py-4 gap-3">
+        <Card className="py-4 gap-3 liquid-glass-card border-0">
           <CardContent className="px-4 space-y-2">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
@@ -87,7 +87,7 @@ export default function BillingPage() {
                 {connectedChannels} / {maxChannels === -1 ? "∞" : maxChannels}
               </span>
             </div>
-            <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+            <div className="h-2 w-full rounded-full bg-muted/80 overflow-hidden">
               <div
                 className="h-full rounded-full bg-primary transition-all duration-300"
                 style={{ width: `${channelPct}%` }}
@@ -96,7 +96,7 @@ export default function BillingPage() {
           </CardContent>
         </Card>
 
-        <Card className="py-4 gap-3">
+        <Card className="py-4 gap-3 liquid-glass-card border-0">
           <CardContent className="px-4 space-y-2">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
@@ -107,7 +107,7 @@ export default function BillingPage() {
                 {wsCount} / {maxWs === -1 ? "∞" : maxWs}
               </span>
             </div>
-            <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+            <div className="h-2 w-full rounded-full bg-muted/80 overflow-hidden">
               <div
                 className="h-full rounded-full bg-primary transition-all duration-300"
                 style={{ width: `${wsPct}%` }}
@@ -116,7 +116,7 @@ export default function BillingPage() {
           </CardContent>
         </Card>
 
-        <Card className="py-4 gap-3 sm:col-span-2 lg:col-span-1">
+        <Card className="py-4 gap-3 sm:col-span-2 lg:col-span-1 liquid-glass-card border-0">
           <CardContent className="px-4 flex items-center justify-between h-full">
             <div className="space-y-0.5">
               <p className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
@@ -127,7 +127,7 @@ export default function BillingPage() {
                 {planMeta.aiEnabled ? "Enabled on your plan" : "Upgrade to Pro to unlock"}
               </p>
             </div>
-            <Badge variant={planMeta.aiEnabled ? "default" : "outline"} className="text-[11px]">
+            <Badge variant={planMeta.aiEnabled ? "default" : "outline"} className="text-[11px] rounded-full">
               {planMeta.aiEnabled ? "Active" : "Locked"}
             </Badge>
           </CardContent>
@@ -145,12 +145,12 @@ export default function BillingPage() {
             <Card
               key={planKey}
               className={cn(
-                "flex flex-col transition-all",
+                "flex flex-col rounded-3xl liquid-glass-card border-0",
                 isCurrent
-                  ? "border-primary ring-1 ring-primary/20 shadow-md"
+                  ? "ring-2 ring-primary/40"
                   : isPopular
-                    ? "border-foreground/25 shadow-sm"
-                    : "border-border"
+                    ? "ring-1 ring-foreground/20"
+                    : ""
               )}
             >
               <CardHeader>

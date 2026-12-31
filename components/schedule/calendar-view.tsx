@@ -71,7 +71,7 @@ const CalendarView = () => {
   };
 
   return (
-    <div className="flex flex-col min-w-0 bg-background">
+    <div className="flex flex-col min-w-0 bg-transparent">
       <div className="p-3 sm:p-6">
         <PostCalendar
           posts={posts}
