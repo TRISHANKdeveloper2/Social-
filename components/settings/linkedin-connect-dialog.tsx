@@ -104,6 +104,9 @@ export function LinkedInConnectDialog({
               <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
                 Sign in with your Admin LinkedIn account, then pick which Company Page to connect.
               </p>
+              <p className="mt-1.5 text-[10px] text-amber-700 dark:text-amber-400">
+                Requires Community Management API enabled on your LinkedIn Developer App.
+              </p>
             </div>
           </button>
 

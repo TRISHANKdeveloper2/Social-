@@ -19,8 +19,35 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+
+type SettingsSection = "channels" | "profile" | "appearance";
+
+const navItems: {
+  id: SettingsSection;
+  label: string;
+  description: string;
+  icon: typeof Layers;
+}[] = [
+  {
+    id: "channels",
+    label: "Channels",
+    description: "Connect social accounts",
+    icon: Layers,
+  },
+  {
+    id: "profile",
+    label: "Profile",
+    description: "Account & password",
+    icon: User,
+  },
+  {
+    id: "appearance",
+    label: "Appearance",
+    description: "Light, dark or system",
+    icon: Palette,
+  },
+];
 
 const themeOptions = [
   { id: "light", label: "Light", desc: "Bright and clean workspace", icon: Sun },
@@ -32,6 +59,7 @@ export default function SettingsPage() {
   const { user, organization, setSessionUser } = useAuth();
   const { theme, setTheme } = useTheme();
 
+  const [activeSection, setActiveSection] = useState<SettingsSection>("channels");
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const name = nameDraft ?? user?.name ?? "";
   const [currentPassword, setCurrentPassword] = useState("");
@@ -71,9 +99,9 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 py-6 sm:px-6">
-      <div className="mb-6">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+    <div className="w-full max-w-5xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mb-6 sm:mb-8">
+        <h2 className="text-2xl font-semibold tracking-tight text-foreground">
           Settings
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -81,40 +109,55 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <Tabs defaultValue="channels" className="grid gap-6 md:grid-cols-[200px_minmax(0,1fr)] items-start">
-        <div className="overflow-x-auto scrollbar-thin -mx-4 px-4 md:mx-0 md:px-0">
-          <TabsList className="flex h-auto w-max flex-row md:w-full md:flex-col md:items-stretch gap-1 bg-muted/50 p-1 rounded-xl">
-            <TabsTrigger
-              value="channels"
-              className="justify-start gap-2 rounded-lg px-3 py-2 text-sm data-[state=active]:bg-background data-[state=active]:shadow-xs"
-            >
-              <Layers className="size-4" />
-              <span>Channels</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="profile"
-              className="justify-start gap-2 rounded-lg px-3 py-2 text-sm data-[state=active]:bg-background data-[state=active]:shadow-xs"
-            >
-              <User className="size-4" />
-              <span>Profile</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="appearance"
-              className="justify-start gap-2 rounded-lg px-3 py-2 text-sm data-[state=active]:bg-background data-[state=active]:shadow-xs"
-            >
-              <Palette className="size-4" />
-              <span>Appearance</span>
-            </TabsTrigger>
-          </TabsList>
-        </div>
+      <div className="grid gap-6 md:grid-cols-[228px_minmax(0,1fr)] items-start">
+        {/* Clean Responsive Navigation (No Crushed Tabs / No Scrollbar) */}
+        <nav
+          aria-label="Settings sections"
+          className="flex flex-row gap-1.5 overflow-x-auto scrollbar-thin rounded-2xl liquid-glass p-1.5 md:flex-col md:overflow-visible md:p-2 md:sticky md:top-20"
+        >
+          {navItems.map((item) => {
+            const isActive = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveSection(item.id)}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left transition-all cursor-pointer shrink-0 md:w-full",
+                  isActive
+                    ? "bg-background text-foreground shadow-sm ring-1 ring-border/70"
+                    : "text-muted-foreground hover:bg-background/55 hover:text-foreground"
+                )}
+              >
+                <div
+                  className={cn(
+                    "flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors",
+                    isActive
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted/80 text-muted-foreground"
+                  )}
+                >
+                  <item.icon className="size-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-medium leading-tight whitespace-nowrap">
+                    {item.label}
+                  </div>
+                  <div className="hidden md:block text-[11px] text-muted-foreground truncate mt-0.5">
+                    {item.description}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </nav>
 
+        {/* Main Settings Panel */}
         <div className="min-w-0">
-          <TabsContent value="channels" className="mt-0">
-            <ChannelsTab />
-          </TabsContent>
+          {activeSection === "channels" && <ChannelsTab />}
 
-          <TabsContent value="profile" className="mt-0">
-            <Card>
+          {activeSection === "profile" && (
+            <Card className="liquid-glass-card border-0 rounded-2xl">
               <CardHeader>
                 <CardTitle>Your Profile</CardTitle>
                 <CardDescription>
@@ -122,12 +165,12 @@ export default function SettingsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border p-4 bg-muted/25">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-lg">
+                <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border/70 p-4 bg-background/60">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary font-semibold text-lg">
                     {user?.name?.charAt(0).toUpperCase() || "U"}
                   </div>
                   <div className="space-y-1 min-w-0">
-                    <p className="font-medium truncate">{user?.name || "Loading..."}</p>
+                    <p className="font-semibold truncate">{user?.name || "Loading..."}</p>
                     <p className="text-sm text-muted-foreground truncate">{user?.email}</p>
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       <Badge variant="secondary" className="text-[11px]">
@@ -152,10 +195,11 @@ export default function SettingsPage() {
                       id="profile-name"
                       value={name}
                       onChange={(e) => setNameDraft(e.target.value)}
+                      className="bg-background/80"
                       required
                     />
                   </div>
-                  <div className="pt-4 border-t border-border space-y-4">
+                  <div className="pt-4 border-t border-border/60 space-y-4">
                     <p className="text-sm font-medium">Change Password (optional)</p>
                     <div className="space-y-2">
                       <Label htmlFor="current-password">Current Password</Label>
@@ -165,6 +209,7 @@ export default function SettingsPage() {
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
                         placeholder="Enter current password"
+                        className="bg-background/80"
                       />
                     </div>
                     <div className="space-y-2">
@@ -175,6 +220,7 @@ export default function SettingsPage() {
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="Minimum 6 characters"
+                        className="bg-background/80"
                       />
                     </div>
                   </div>
@@ -185,10 +231,10 @@ export default function SettingsPage() {
                 </form>
               </CardContent>
             </Card>
-          </TabsContent>
+          )}
 
-          <TabsContent value="appearance" className="mt-0">
-            <Card>
+          {activeSection === "appearance" && (
+            <Card className="liquid-glass-card border-0 rounded-2xl">
               <CardHeader>
                 <CardTitle>Appearance</CardTitle>
                 <CardDescription>
@@ -205,18 +251,18 @@ export default function SettingsPage() {
                         type="button"
                         onClick={() => setTheme(opt.id)}
                         className={cn(
-                          "flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-all cursor-pointer hover:border-foreground/25",
+                          "flex flex-col items-start gap-2.5 rounded-xl border p-4 text-left transition-all cursor-pointer",
                           active
-                            ? "border-primary bg-primary/[0.04] ring-1 ring-primary/20"
-                            : "border-border bg-card"
+                            ? "border-primary bg-primary/[0.06] ring-1 ring-primary/25 shadow-xs"
+                            : "border-border/80 bg-background/60 hover:border-foreground/25"
                         )}
                       >
                         <div
                           className={cn(
-                            "flex size-9 items-center justify-center rounded-lg border",
+                            "flex size-9 items-center justify-center rounded-lg",
                             active
-                              ? "border-primary/30 bg-primary text-primary-foreground"
-                              : "border-border bg-muted text-foreground"
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-muted text-foreground"
                           )}
                         >
                           <opt.icon className="size-4" />
@@ -231,9 +277,9 @@ export default function SettingsPage() {
                 </div>
               </CardContent>
             </Card>
-          </TabsContent>
+          )}
         </div>
-      </Tabs>
+      </div>
     </div>
   );
 }

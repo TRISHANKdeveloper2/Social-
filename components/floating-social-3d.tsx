@@ -304,9 +304,9 @@ function Tile3D({ tile, subtle }: { tile: FloatingTile; subtle?: boolean }) {
 export function AmbientGlassBackground() {
   return (
     <div aria-hidden="true" className="ambient-mesh">
-      <div className="ambient-orb orb-drift-1 left-[-8%] top-[-6%] size-[34rem] bg-pink-400/35 dark:bg-pink-500/20" />
-      <div className="ambient-orb orb-drift-2 right-[-10%] top-[6%] size-[38rem] bg-sky-400/35 dark:bg-sky-500/22" />
-      <div className="ambient-orb orb-drift-1 left-[28%] bottom-[-12%] size-[36rem] bg-indigo-400/28 dark:bg-blue-600/20" />
+      <div className="ambient-orb orb-drift-1 left-[-8%] top-[-6%] size-[34rem] bg-sky-400/20 dark:bg-sky-500/15" />
+      <div className="ambient-orb orb-drift-2 right-[-10%] top-[6%] size-[36rem] bg-indigo-400/18 dark:bg-indigo-500/14" />
+      <div className="ambient-orb orb-drift-1 left-[30%] bottom-[-14%] size-[34rem] bg-slate-300/25 dark:bg-teal-500/10" />
     </div>
   );
 }

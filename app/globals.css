@@ -180,101 +180,96 @@ button[data-slot="button"] {
   pointer-events: none;
   overflow: hidden;
   background:
-    radial-gradient(62rem 42rem at 12% 8%, rgba(255, 136, 178, 0.22), transparent 62%),
-    radial-gradient(56rem 40rem at 88% 12%, rgba(88, 166, 255, 0.24), transparent 60%),
-    radial-gradient(50rem 38rem at 52% 82%, rgba(125, 211, 252, 0.18), transparent 62%),
-    radial-gradient(46rem 34rem at 18% 76%, rgba(196, 181, 253, 0.16), transparent 62%),
+    radial-gradient(56rem 38rem at 8% 4%, rgba(56, 189, 248, 0.11), transparent 62%),
+    radial-gradient(52rem 36rem at 92% 8%, rgba(99, 102, 241, 0.10), transparent 60%),
+    radial-gradient(48rem 34rem at 50% 88%, rgba(148, 163, 184, 0.10), transparent 64%),
     var(--background);
 }
 
 .dark .ambient-mesh {
   background:
-    radial-gradient(60rem 40rem at 14% 10%, rgba(56, 189, 248, 0.15), transparent 60%),
-    radial-gradient(54rem 38rem at 86% 18%, rgba(244, 114, 182, 0.13), transparent 60%),
-    radial-gradient(52rem 40rem at 50% 90%, rgba(59, 130, 246, 0.14), transparent 64%),
-    radial-gradient(44rem 32rem at 82% 78%, rgba(45, 212, 191, 0.09), transparent 62%),
+    radial-gradient(54rem 36rem at 10% 8%, rgba(56, 189, 248, 0.10), transparent 62%),
+    radial-gradient(50rem 34rem at 90% 12%, rgba(99, 102, 241, 0.10), transparent 60%),
+    radial-gradient(46rem 34rem at 50% 92%, rgba(45, 212, 191, 0.06), transparent 64%),
     var(--background);
 }
 
 .ambient-orb {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(72px);
-  opacity: 0.55;
+  filter: blur(88px);
+  opacity: 0.28;
   will-change: transform;
 }
 
 .dark .ambient-orb {
-  opacity: 0.38;
+  opacity: 0.22;
 }
 
 .liquid-glass {
-  background: rgba(255, 255, 255, 0.58);
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.04),
-    0 10px 36px -8px rgba(15, 23, 42, 0.09),
-    0 2px 8px rgba(15, 23, 42, 0.04);
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 10px 30px -10px rgba(15, 23, 42, 0.08),
+    0 2px 6px rgba(15, 23, 42, 0.03);
 }
 
 .dark .liquid-glass {
-  background: rgba(20, 22, 30, 0.56);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(20, 22, 30, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.10);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
-    0 14px 40px -10px rgba(0, 0, 0, 0.52),
-    0 2px 8px rgba(0, 0, 0, 0.25);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 14px 36px -12px rgba(0, 0, 0, 0.5);
 }
 
 .liquid-glass-strong {
-  background: rgba(255, 255, 255, 0.76);
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  border-color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(24px) saturate(175%);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  border-color: rgba(15, 23, 42, 0.08);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 8px 28px -10px rgba(15, 23, 42, 0.08);
+    0 4px 20px -8px rgba(15, 23, 42, 0.06);
 }
 
 .dark .liquid-glass-strong {
-  background: rgba(15, 17, 23, 0.74);
-  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(15, 17, 23, 0.82);
+  border-color: rgba(255, 255, 255, 0.10);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 10px 30px -10px rgba(0, 0, 0, 0.55);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 8px 24px -10px rgba(0, 0, 0, 0.5);
 }
 
 .liquid-glass-card {
-  background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(22px) saturate(185%);
-  -webkit-backdrop-filter: blur(22px) saturate(185%);
-  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 8px 30px -10px rgba(15, 23, 42, 0.08);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 240ms ease;
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 18px -6px rgba(15, 23, 42, 0.06);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease;
 }
 
 .liquid-glass-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, 0.95);
+  transform: translateY(-1px);
+  border-color: rgba(15, 23, 42, 0.14);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 16px 40px -12px rgba(15, 23, 42, 0.13);
+    0 12px 28px -10px rgba(15, 23, 42, 0.10);
 }
 
 .dark .liquid-glass-card {
-  background: rgba(24, 27, 36, 0.56);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(22, 25, 34, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.10);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 10px 32px -10px rgba(0, 0, 0, 0.48);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 8px 24px -10px rgba(0, 0, 0, 0.45);
 }
 
 .dark .liquid-glass-card:hover {
