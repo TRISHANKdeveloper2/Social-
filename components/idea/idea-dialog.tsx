@@ -68,13 +68,13 @@ const IdeaDialog = ({
         <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogContent
                 className={cn(
-                    `flex max-h-[90vh] gap-0 overflow-hidden p-0 sm:w-[95%] sm:min-w-[550px]`,
-                    showAI && "sm:max-w-[900px]"
+                    "w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] sm:max-w-[580px] flex max-h-[92dvh] gap-0 overflow-hidden p-0",
+                    showAI && "lg:max-w-[920px]"
                 )}
             >
-                <div className="flex min-h-0 flex-1">
+                <div className="flex flex-col lg:flex-row min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
                     <div className="flex min-w-0 flex-1 flex-col">
-                        <DialogHeader className="shrink-0 flex flex-row items-center justify-between px-5 py-4">
+                        <DialogHeader className="shrink-0 flex flex-row items-center justify-between gap-2 px-4 py-3 pr-11 sm:px-5 border-b">
                             <DialogTitle className="text-base font-semibold">
                                 {isEdit ? "Edit Idea" : "Create Idea"}
                             </DialogTitle>
@@ -134,15 +134,13 @@ const IdeaDialog = ({
 
 
                     {showAI && (
-                        <div className="w-[340px] shrink-0 border-l border-border
-                        bg-muted/30
-                        ">
+                        <div className="w-full lg:w-[340px] shrink-0 border-t lg:border-t-0 lg:border-l border-border bg-muted/30 lg:overflow-y-auto scrollbar-thin">
                             <div className="p-4">
-                                <AIAssistant  
-                                  content={`${title}\n\n${description}`}
-                                  onGenerate={(content:string) => {
-                                    setDescription(content)
-                                  }}
+                                <AIAssistant
+                                    content={`${title}\n\n${description}`}
+                                    onGenerate={(content: string) => {
+                                        setDescription(content)
+                                    }}
                                 />
                             </div>
                         </div>

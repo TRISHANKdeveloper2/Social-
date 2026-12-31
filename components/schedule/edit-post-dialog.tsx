@@ -170,40 +170,39 @@ export function EditPostDialog({
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className={cn(
-              "sm:w-full sm:min-w-[700px] gap-0 px-0 pt-0 pb-0!",
-                selectedRightTab && "sm:max-w-[950px]"
+                "w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] sm:max-w-[700px] max-h-[92dvh] flex flex-col gap-0 p-0 overflow-hidden",
+                selectedRightTab && "lg:max-w-[980px]"
             )}>
-                <div>
-                    <DialogHeader className="px-8 py-4 border-b">
-                        <div className="flex items-center justify-between">
-                            <DialogTitle className="text-lg font-semibold">Edit Post</DialogTitle>
-                            <div className="flex items-center gap-px">
+                <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                    <DialogHeader className="shrink-0 px-4 py-3 pr-11 sm:px-6 border-b">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <DialogTitle className="text-base font-semibold">Edit Post</DialogTitle>
+                            <div className="flex items-center gap-1">
                                 {rightTabs.map((tab) => (
                                     <Button
                                         key={tab.id}
+                                        size="sm"
                                         variant={selectedRightTab === tab.id ? "default" : "ghost"}
-                                        className={cn(!selectedRightTab && "size-8", "")}
+                                        className="h-8 gap-1.5 px-2.5 text-xs"
                                         onClick={() => handleSelectRightTab(tab.id)}
                                     >
-                                        <tab.icon className="h-4 w-4" />
-                                        <span className={cn(!selectedRightTab && "hidden")}>{tab.label}</span>
+                                        <tab.icon className="h-3.5 w-3.5" />
+                                        <span className="hidden sm:inline">{tab.label}</span>
                                     </Button>
                                 ))}
                             </div>
                         </div>
                     </DialogHeader>
-                    <DialogDescription />
+                    <DialogDescription className="sr-only">Edit scheduled post content and publish time</DialogDescription>
 
                     {/* ── Main panel ── */}
-                    <div className="w-full flex flex-1 h-full min-h-[550px] max-h-[570px] ">
+                    <div className="w-full flex flex-col lg:flex-row flex-1 min-h-0 overflow-y-auto lg:overflow-hidden lg:h-[520px]">
 
                         {/* Left panel */}
-                        <div className="flex flex-1 flex-col min-w-0 w-[300px] pb-5">
+                        <div className="flex flex-1 flex-col min-w-0 lg:overflow-y-auto pb-4">
 
-                            <section className="channel--composer relative 
-                    flex flex-col px-8 mt-5 min-h-[300px] 
-                    h-auto">
-                                <div className="bg-background rounded-2xl border shadow-sm overflow-hidden min-h-[400px] flex flex-col p-4">
+                            <section className="channel--composer relative flex flex-col px-4 sm:px-6 mt-4">
+                                <div className="bg-background rounded-xl border shadow-xs overflow-hidden min-h-[280px] sm:min-h-[380px] flex flex-col p-3 sm:p-4">
                                     <div className="flex-1 relative">
                                         {icon && (
                                             <div className="absolute top-0 left-0">
@@ -219,8 +218,8 @@ export function EditPostDialog({
                                                 value={content}
                                                 images={images}
                                                 placeholder="Start writing or get inspired by AI..."
-                                                minHeight={channel?.type === "YOUTUBE" ? 260 : 350}
-                                                contentClass="text-[15px] placeholder:opacity-50 pt-0!"
+                                                minHeight={channel?.type === "YOUTUBE" ? 200 : 260}
+                                                contentClass="text-sm sm:text-[15px] placeholder:opacity-50 pt-0!"
                                                 showAIAssistant={true}
                                                 onAIAssistantClick={() => handleSelectRightTab("ai")}
                                                 onChange={setContent}
@@ -228,9 +227,9 @@ export function EditPostDialog({
                                                 renderToolbarRight={
                                                     <div className="flex items-center gap-3">
                                                         <span className={cn(
-                                                            "text-[10px] font-medium px-2 py-0.5 rounded-full",
+                                                            "text-[10px] font-medium font-mono px-2 py-0.5 rounded-full",
                                                             channel && content.length >= Number(channel.character_limit) * 0.9
-                                                                ? "bg-orange-100 text-orange-600"
+                                                                ? "bg-orange-100 text-orange-600 dark:bg-orange-950/50 dark:text-orange-400"
                                                                 : "bg-muted text-muted-foreground"
                                                         )}>
                                                             {content.length} / {channel?.character_limit || 280}
@@ -267,11 +266,10 @@ export function EditPostDialog({
 
                         {/* Right Side Panel */}
                         {selectedRightTab && (
-                            <aside className="w-[350px] shrink-0 border-l border-border 
-                                  bg-muted/30 h-full flex flex-col">
-                                <div className="py-4 flex-1 h-full flex flex-col">
+                            <aside className="w-full lg:w-[350px] shrink-0 border-t lg:border-t-0 lg:border-l border-border bg-muted/30 flex flex-col lg:overflow-y-auto">
+                                <div className="py-4 flex-1 flex flex-col">
                                     {selectedRightTab === "ai" && (
-                                        <div className="px-6 flex flex-col">
+                                        <div className="px-4 sm:px-5 flex flex-col">
                                             <AIAssistant
                                                 content={content}
                                                 channelId={post?.channel?.id}
@@ -300,7 +298,7 @@ export function EditPostDialog({
 
                 </div>
 
-                <DialogFooter className="px-8 pt-4 pb-4 m-0!">
+                <DialogFooter className="shrink-0 border-t px-4 py-3 sm:px-6 m-0!">
                     <div className="w-full flex items-center justify-between gap-2">
                         <Button
                             variant="ghost"

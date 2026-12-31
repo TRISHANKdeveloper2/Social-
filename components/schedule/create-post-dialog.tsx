@@ -315,23 +315,24 @@ const CreatePostDialog = ({ open, onOpenChange, selectedDate }: PropsType) => {
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogContent className={cn(
-                "sm:w-full sm:min-w-[700px] gap-0 px-0 pt-0 pb-0",
-                selectedRightTab && "sm:max-w-[950px]"
+                "w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] sm:max-w-[720px] max-h-[92dvh] flex flex-col gap-0 p-0 overflow-hidden",
+                selectedRightTab && "lg:max-w-[1020px]"
             )}>
-                <div>
-                    <DialogHeader className="px-8 py-3 border-b">
-                        <div className="flex items-center justify-between">
-                            <DialogTitle className="font-semibold">Create Post</DialogTitle>
-                            <div className="flex items-center gap-px">
+                <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                    <DialogHeader className="shrink-0 px-4 py-3 pr-11 sm:px-6 border-b">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <DialogTitle className="text-base font-semibold">Create Post</DialogTitle>
+                            <div className="flex items-center gap-1">
                                 {rightTabs.map((tab) => (
                                     <Button
                                         key={tab.id}
+                                        size="sm"
                                         variant={selectedRightTab === tab.id ? "default" : "ghost"}
-                                        className={cn(!selectedRightTab && "size-8")}
+                                        className={cn("h-8 gap-1.5 px-2.5 text-xs")}
                                         onClick={() => handleSelectRightTab(tab.id)}
                                     >
-                                        <tab.icon className="size-4" />
-                                        <span className={cn(!selectedRightTab && "hidden")}> {tab.label}</span>
+                                        <tab.icon className="size-3.5" />
+                                        <span className="hidden sm:inline">{tab.label}</span>
                                     </Button>
                                 ))}
                             </div>
@@ -339,11 +340,11 @@ const CreatePostDialog = ({ open, onOpenChange, selectedDate }: PropsType) => {
                     </DialogHeader>
 
 
-                    <div className="w-full flex flex-1 min-w-0 overflow-hidden h-[580px]">
+                    <div className="w-full flex flex-col lg:flex-row flex-1 min-h-0 overflow-y-auto lg:overflow-hidden lg:h-[560px]">
 
                         {/* Left — channel list */}
-                        <div className="flex flex-1 flex-col min-w-0 w-[300px] pb-5">
-                            <div className="channel--selector py-5  px-8">
+                        <div className="flex flex-1 flex-col min-w-0 lg:overflow-hidden pb-4">
+                            <div className="channel--selector py-4 px-4 sm:px-6">
                                 {channels?.length > 0 && !isPending && (
                                     <button
                                         className="mb-4 text-[13px] font-medium cursor-pointer"
@@ -362,10 +363,9 @@ const CreatePostDialog = ({ open, onOpenChange, selectedDate }: PropsType) => {
                                             const selected = selectedChannels.includes(channel.id)
                                             const isConnected = channel.connected
                                             return (
-                                                <Tooltip>
+                                                <Tooltip key={channel.id}>
                                                     <TooltipTrigger asChild>
                                                         <button
-                                                            key={channel.id}
                                                             style={{ "--channel-color": channel.color } as React.CSSProperties}
                                                             className={cn(
                                                                 "relative shrink-0 rounded-xl p-0 transition-all",
@@ -403,17 +403,14 @@ const CreatePostDialog = ({ open, onOpenChange, selectedDate }: PropsType) => {
                                 </div>
                             </div>
 
-                            <div className="channel--content relative 
-                                        flex flex-col px-8 min-h-[300px] 
-                                        h-full overflow-y-auto">
+                            <div className="channel--content relative flex flex-col px-4 sm:px-6 min-h-[240px] flex-1 lg:overflow-y-auto scrollbar-thin">
                                 {selectedChannels.length === 0 ? (
-                                    <div className="border rounded-xl p-4">
+                                    <div className="border rounded-xl p-3 sm:p-4 bg-card">
                                         <ContentTextarea
                                             value={globalContent?.text || ""}
                                             images={globalContent?.images || []}
-                                            placeholder="Write your main content here..
-        . It will be copied to channels when you select them"
-                                            minHeight={270}
+                                            placeholder="Write your main content here... It will be copied to channels when you select them"
+                                            minHeight={220}
                                             showAIAssistant={true}
                                             disabled={!hasConnectedChannel}
                                             contentClass="text-sm placeholder:opacity-50 pt-0!"
@@ -445,9 +442,7 @@ const CreatePostDialog = ({ open, onOpenChange, selectedDate }: PropsType) => {
                                                 >
                                                     {!isExpanded && (
                                                         <AccordionTrigger
-                                                            className="w-full px-3 cursor-pointer [&>svg]:hidden! hover:bg-muted
-hover:no-underline! justify-start gap-3 
-"
+                                                            className="w-full px-3 cursor-pointer [&>svg]:hidden! hover:bg-muted hover:no-underline! justify-start gap-3"
                                                         >
                                                             <span>
                                                                 <HugeiconsIcon
@@ -459,12 +454,11 @@ hover:no-underline! justify-start gap-3
                                                                 />
                                                             </span>
                                                             {content.text ? (
-                                                                <p className="text-sm text-muted-foreground/80 
-truncate flex-1 text-left max-w-[400px]">
+                                                                <p className="text-sm text-muted-foreground/80 truncate flex-1 text-left">
                                                                     {content.text}
                                                                 </p>
                                                             ) : (
-                                                                <p className="text-sm tex-muted">What would you like to share</p>
+                                                                <p className="text-sm text-muted-foreground">What would you like to share</p>
                                                             )}
                                                         </AccordionTrigger>
                                                     )}
@@ -483,12 +477,9 @@ truncate flex-1 text-left max-w-[400px]">
                                                                 </span>
                                                             )}
 
-                                                            <div className="flex-1">
+                                                            <div className="flex-1 min-w-0">
                                                                 {!content?.text && (
-                                                                    <div className="w-full flex items-center gap-2 rounded-md
-bg-[#ffefd0] px-3 py-1 text-xs text-amber-700
-dark:bg-amber-950/40
-dark:text-amber-400">
+                                                                    <div className="w-full flex items-center gap-2 rounded-md bg-amber-50 px-3 py-1.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 mb-2">
                                                                         <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                                                                         <p>Please include at least some text or an attachment.</p>
                                                                     </div>
@@ -498,7 +489,7 @@ dark:text-amber-400">
                                                                     value={content?.text || ""}
                                                                     images={content?.images || []}
                                                                     placeholder="Start writing or get inspired by AI"
-                                                                    minHeight={260}
+                                                                    minHeight={220}
                                                                     contentClass="text-sm placeholder:opacity-50 pt-0"
                                                                     showAIAssistant={true}
                                                                     disabled={!channel.connected}
@@ -523,9 +514,9 @@ dark:text-amber-400">
                                                                     renderToolbarRight={
                                                                         <div className="flex items-center gap-3">
                                                                             <span className={cn(
-                                                                                "text-[10px] font-medium px-2 py-0.5 rounded-full",
+                                                                                "text-[10px] font-medium font-mono px-2 py-0.5 rounded-full",
                                                                                 (content?.text?.length || 0) >= Number(channel.character_limit) * 0.9
-                                                                                    ? "bg-orange-100 text-orange-600"
+                                                                                    ? "bg-orange-100 text-orange-600 dark:bg-orange-950/50 dark:text-orange-400"
                                                                                     : "bg-muted text-muted-foreground"
                                                                             )}>
                                                                                 {content?.text?.length || 0} / {channel.character_limit}
@@ -577,35 +568,33 @@ dark:text-amber-400">
                         </div>
 
 
-                        {/* Right — channel preview */}
+                        {/* Right — channel preview / AI / Ideas */}
                         {selectedRightTab && (
-                            <div className="w-[350px] flex flex-col shrink-0 border-l border-border
-            bg-muted/30 h-full
-            ">
-                                <div className="py-4 flex-1 flex flex-col h-full">
+                            <div className="w-full lg:w-[350px] flex flex-col shrink-0 border-t lg:border-t-0 lg:border-l border-border bg-muted/30 lg:overflow-y-auto scrollbar-thin">
+                                <div className="py-4 flex-1 flex flex-col">
                                     {selectedRightTab === "ai" && (
-                                        <div className="px-6">
-                                            <AIAssistant 
-                            content={channelContent[activeAccordion]?.text || 
-                                globalContent?.text || ""
-                            }
-                            channelId={activeAccordion}
-                            onGenerate={(content:any) => {
-                                if(globalContent?.text){
-                                    setGlobalContent((prev) => ({
-                                        ...prev,
-                                        text: content,
-                                    }))
-                                }
-                                setChannelContent((prev) => ({
-                                ...prev,
-                                [activeAccordion]: {
-                                    ...prev[activeAccordion],
-                                    text: content,
-                                }
-                                }))
-                            }}
-                        />
+                                        <div className="px-4 sm:px-5">
+                                            <AIAssistant
+                                                content={channelContent[activeAccordion]?.text ||
+                                                    globalContent?.text || ""
+                                                }
+                                                channelId={activeAccordion}
+                                                onGenerate={(content: any) => {
+                                                    if (globalContent?.text) {
+                                                        setGlobalContent((prev) => ({
+                                                            ...prev,
+                                                            text: content,
+                                                        }))
+                                                    }
+                                                    setChannelContent((prev) => ({
+                                                        ...prev,
+                                                        [activeAccordion]: {
+                                                            ...prev[activeAccordion],
+                                                            text: content,
+                                                        }
+                                                    }))
+                                                }}
+                                            />
                                         </div>
                                     )}
 
@@ -629,7 +618,7 @@ dark:text-amber-400">
                     </div>
                 </div>
 
-                <DialogFooter className="px-8 pt-5 pb-4 m-0!">
+                <DialogFooter className="shrink-0 border-t px-4 py-3 sm:px-6 m-0!">
                     {hasConnectedChannel ? (
                         <div className="w-full flex items-center justify-between
                         gap-2

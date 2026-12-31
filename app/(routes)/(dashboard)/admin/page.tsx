@@ -340,14 +340,14 @@ export default function AdminPage() {
   const stats = overviewData?.stats;
 
   return (
-    <div className="w-full max-w-6xl mx-auto py-4 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="w-full max-w-6xl mx-auto px-4 py-6 sm:px-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <ShieldCheck className="size-6 text-primary" />
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <ShieldCheck className="size-5 sm:size-6 text-primary shrink-0" />
+            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
               {isSuperAdmin ? "Super Admin Dashboard" : "Admin Dashboard"}
-            </h1>
+            </h2>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {isSuperAdmin
@@ -355,48 +355,48 @@ export default function AdminPage() {
               : "Manage users and activity inside your organization workspace."}
           </p>
         </div>
-        <Badge variant="secondary" className="text-xs px-3 py-1">
+        <Badge variant="secondary" className="text-xs px-3 py-1 w-fit">
           {formatRoleLabel(user?.role)}
         </Badge>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Total Users</CardTitle>
-            <Users className="size-4 text-muted-foreground" />
+          <CardHeader className="flex flex-row items-center justify-between pb-2 px-4 sm:px-6">
+            <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">Total Users</CardTitle>
+            <Users className="size-4 text-muted-foreground shrink-0 hidden sm:block" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.totalUsers ?? 0}</div>
-            <p className="text-xs text-muted-foreground">
+          <CardContent className="px-4 sm:px-6">
+            <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums">{stats?.totalUsers ?? 0}</div>
+            <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
               {stats?.activeUsers ?? 0} active · {stats?.adminCount ?? 0} admins
             </p>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Organizations</CardTitle>
-            <Building2 className="size-4 text-muted-foreground" />
+          <CardHeader className="flex flex-row items-center justify-between pb-2 px-4 sm:px-6">
+            <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">Organizations</CardTitle>
+            <Building2 className="size-4 text-muted-foreground shrink-0 hidden sm:block" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
+          <CardContent className="px-4 sm:px-6">
+            <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums">
               {stats?.totalOrganizations ?? 0}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
               {overviewData?.scope === "global" ? "All workspaces" : "Your workspace"}
             </p>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Scheduled Posts</CardTitle>
-            <CalendarClock className="size-4 text-muted-foreground" />
+          <CardHeader className="flex flex-row items-center justify-between pb-2 px-4 sm:px-6">
+            <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">Scheduled Posts</CardTitle>
+            <CalendarClock className="size-4 text-muted-foreground shrink-0 hidden sm:block" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.totalPosts ?? 0}</div>
-            <p className="text-xs text-muted-foreground">
+          <CardContent className="px-4 sm:px-6">
+            <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums">{stats?.totalPosts ?? 0}</div>
+            <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
               {stats?.postsByStatus?.queue ?? 0} queued ·{" "}
               {stats?.postsByStatus?.published ?? 0} published
             </p>
@@ -404,15 +404,15 @@ export default function AdminPage() {
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Connected Channels</CardTitle>
-            <Layers className="size-4 text-muted-foreground" />
+          <CardHeader className="flex flex-row items-center justify-between pb-2 px-4 sm:px-6">
+            <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">Connected Channels</CardTitle>
+            <Layers className="size-4 text-muted-foreground shrink-0 hidden sm:block" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
+          <CardContent className="px-4 sm:px-6">
+            <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums">
               {stats?.connectedChannels ?? 0}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
               {stats?.enabledChannelTypes ?? 0} platforms enabled
             </p>
           </CardContent>
@@ -420,17 +420,19 @@ export default function AdminPage() {
       </div>
 
       <Tabs defaultValue="users">
-        <TabsList>
-          <TabsTrigger value="users">Users</TabsTrigger>
-          <TabsTrigger value="roles">Roles</TabsTrigger>
-          {isSuperAdmin && (
-            <>
-              <TabsTrigger value="organizations">Organizations</TabsTrigger>
-              <TabsTrigger value="channels">Channel Platforms</TabsTrigger>
-              <TabsTrigger value="settings">Platform Settings</TabsTrigger>
-            </>
-          )}
-        </TabsList>
+        <div className="overflow-x-auto scrollbar-thin -mx-4 px-4 sm:mx-0 sm:px-0">
+          <TabsList className="w-max sm:w-auto">
+            <TabsTrigger value="users">Users</TabsTrigger>
+            <TabsTrigger value="roles">Roles</TabsTrigger>
+            {isSuperAdmin && (
+              <>
+                <TabsTrigger value="organizations">Organizations</TabsTrigger>
+                <TabsTrigger value="channels">Channel Platforms</TabsTrigger>
+                <TabsTrigger value="settings">Platform Settings</TabsTrigger>
+              </>
+            )}
+          </TabsList>
+        </div>
 
         <TabsContent value="users" className="mt-4">
           <Card>
@@ -441,29 +443,29 @@ export default function AdminPage() {
                   Create accounts, assign roles, plans, and manage access.
                 </CardDescription>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="relative">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center w-full sm:w-auto">
+                <div className="relative flex-1 sm:flex-none">
                   <Search className="size-4 absolute left-2.5 top-2.5 text-muted-foreground" />
                   <Input
                     placeholder="Search users..."
-                    className="pl-8 w-52"
+                    className="pl-8 w-full sm:w-52"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
                 </div>
-                <Button onClick={() => setIsCreateUserOpen(true)} className="gap-1.5">
+                <Button onClick={() => setIsCreateUserOpen(true)} className="gap-1.5 w-full sm:w-auto">
                   <Plus className="size-4" />
                   Add User
                 </Button>
               </div>
             </CardHeader>
-            <CardContent className="overflow-x-auto">
+            <CardContent className="overflow-x-auto scrollbar-thin">
               {usersLoading ? (
                 <div className="flex justify-center py-8">
                   <Spinner />
                 </div>
               ) : (
-                <table className="w-full text-sm">
+                <table className="w-full min-w-[780px] text-sm">
                   <thead>
                     <tr className="border-b text-left text-muted-foreground">
                       <th className="py-2.5 pr-4 font-medium">User</th>
@@ -736,20 +738,20 @@ export default function AdminPage() {
         {isSuperAdmin && (
           <TabsContent value="organizations" className="mt-4">
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <CardTitle>Organizations (Tenants)</CardTitle>
                   <CardDescription>
                     Manage customer workspaces, subscription plans, and access.
                   </CardDescription>
                 </div>
-                <Button onClick={() => setIsCreateOrgOpen(true)} className="gap-1.5">
+                <Button onClick={() => setIsCreateOrgOpen(true)} className="gap-1.5 w-full sm:w-auto">
                   <Plus className="size-4" />
                   New Organization
                 </Button>
               </CardHeader>
-              <CardContent className="overflow-x-auto">
-                <table className="w-full text-sm">
+              <CardContent className="overflow-x-auto scrollbar-thin">
+                <table className="w-full min-w-[680px] text-sm">
                   <thead>
                     <tr className="border-b text-left text-muted-foreground">
                       <th className="py-2.5 pr-4 font-medium">Workspace</th>

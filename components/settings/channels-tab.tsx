@@ -187,8 +187,8 @@ function ChannelTabContent() {
                 OAuth Redirect / Callback URL (use this in Twitter, LinkedIn,
                 Meta &amp; Google Developer Apps)
               </p>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 truncate rounded bg-background px-2 py-1 border">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <code className="flex-1 min-w-0 truncate rounded-md bg-background px-2.5 py-1.5 border font-mono text-[11px]">
                   {callbackUrl}
                 </code>
                 <Button
@@ -196,10 +196,10 @@ function ChannelTabContent() {
                   size="sm"
                   variant="outline"
                   onClick={copyCallbackUrl}
-                  className="h-7 gap-1"
+                  className="h-8 gap-1.5 shrink-0 w-full sm:w-auto"
                 >
-                  <Copy className="size-3" />
-                  Copy
+                  <Copy className="size-3.5" />
+                  Copy URL
                 </Button>
               </div>
             </div>

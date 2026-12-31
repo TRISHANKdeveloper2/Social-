@@ -1,5 +1,7 @@
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import AppSidebar from "./_common/app-sidebar";
+import DashboardHeader from "./_common/dashboard-header";
+import MobileBottomNav from "./_common/mobile-bottom-nav";
 
 export default function DashboardLayout({
   children,
@@ -8,16 +10,12 @@ export default function DashboardLayout({
 }) {
   return (
     <SidebarProvider>
-            <AppSidebar />
-            <SidebarInset
-            className="bg-sidebar! border-none"
-            >
-            <div className="m-1 px-4 rounded-lg border border-border
-             dark:border-[#e0e1e11a] shadow-xs bg-background h-full
-            ">
-            <div className="py-2 px-3">{children}</div>
-            </div>
-        </SidebarInset>
+      <AppSidebar />
+      <SidebarInset className="min-w-0 flex flex-1 flex-col bg-background min-h-screen">
+        <DashboardHeader />
+        <main className="flex-1 min-w-0 pb-20 md:pb-4">{children}</main>
+        <MobileBottomNav />
+      </SidebarInset>
     </SidebarProvider>
-  )
+  );
 }

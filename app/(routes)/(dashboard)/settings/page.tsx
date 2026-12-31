@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Layers, Palette, User } from "lucide-react";
+import { Layers, Laptop, Moon, Palette, Sun, User } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAuth } from "@/components/auth-provider";
 import { formatRoleLabel } from "@/components/user-menu";
@@ -19,8 +19,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
+
+const themeOptions = [
+  { id: "light", label: "Light", desc: "Bright and clean workspace", icon: Sun },
+  { id: "dark", label: "Dark", desc: "Low-glare obsidian mode", icon: Moon },
+  { id: "system", label: "System", desc: "Match your device setting", icon: Laptop },
+] as const;
 
 export default function SettingsPage() {
   const { user, organization, setSessionUser } = useAuth();
@@ -65,34 +71,49 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="w-full">
-      <div className="max-w-5xl mx-auto w-full h-full">
-        <div className="py-4">
-          <h1 className="text-xl font-semibold">Settings</h1>
+    <div className="w-full max-w-5xl mx-auto px-4 py-6 sm:px-6">
+      <div className="mb-6">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          Settings
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Manage your profile, connected social channels, and theme preferences.
+        </p>
+      </div>
+
+      <Tabs defaultValue="channels" className="grid gap-6 md:grid-cols-[200px_minmax(0,1fr)] items-start">
+        <div className="overflow-x-auto scrollbar-thin -mx-4 px-4 md:mx-0 md:px-0">
+          <TabsList className="flex h-auto w-max flex-row md:w-full md:flex-col md:items-stretch gap-1 bg-muted/50 p-1 rounded-xl">
+            <TabsTrigger
+              value="channels"
+              className="justify-start gap-2 rounded-lg px-3 py-2 text-sm data-[state=active]:bg-background data-[state=active]:shadow-xs"
+            >
+              <Layers className="size-4" />
+              <span>Channels</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="profile"
+              className="justify-start gap-2 rounded-lg px-3 py-2 text-sm data-[state=active]:bg-background data-[state=active]:shadow-xs"
+            >
+              <User className="size-4" />
+              <span>Profile</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="appearance"
+              className="justify-start gap-2 rounded-lg px-3 py-2 text-sm data-[state=active]:bg-background data-[state=active]:shadow-xs"
+            >
+              <Palette className="size-4" />
+              <span>Appearance</span>
+            </TabsTrigger>
+          </TabsList>
         </div>
 
-        <Tabs defaultValue="channels">
-          <div className="mb-6 w-full border-b">
-            <TabsList
-              variant="line"
-              className="w-fit space-x-4 group-data-horizontal/tabs:h-12"
-            >
-              <TabsTrigger value="profile">
-                <User className="size-4" />
-                Profile
-              </TabsTrigger>
-              <TabsTrigger value="channels">
-                <Layers className="size-4" />
-                Channels
-              </TabsTrigger>
-              <TabsTrigger value="appearance">
-                <Palette className="size-4" />
-                Appearance
-              </TabsTrigger>
-            </TabsList>
-          </div>
+        <div className="min-w-0">
+          <TabsContent value="channels" className="mt-0">
+            <ChannelsTab />
+          </TabsContent>
 
-          <TabsContent value="profile">
+          <TabsContent value="profile" className="mt-0">
             <Card>
               <CardHeader>
                 <CardTitle>Your Profile</CardTitle>
@@ -101,22 +122,24 @@ export default function SettingsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="flex flex-wrap items-center gap-4 rounded-lg border p-4 bg-muted/20">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-lg">
+                <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border p-4 bg-muted/25">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-lg">
                     {user?.name?.charAt(0).toUpperCase() || "U"}
                   </div>
-                  <div className="space-y-1">
-                    <p className="font-medium">{user?.name || "Loading..."}</p>
-                    <p className="text-sm text-muted-foreground">{user?.email}</p>
-                    <div className="flex items-center gap-2 pt-0.5">
-                      <Badge variant="secondary">
+                  <div className="space-y-1 min-w-0">
+                    <p className="font-medium truncate">{user?.name || "Loading..."}</p>
+                    <p className="text-sm text-muted-foreground truncate">{user?.email}</p>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <Badge variant="secondary" className="text-[11px]">
                         {formatRoleLabel(user?.role)}
                       </Badge>
-                      <Badge variant="outline" className="capitalize">
+                      <Badge variant="outline" className="capitalize text-[11px]">
                         {user?.plan || "free"} plan
                       </Badge>
                       {organization?.name && (
-                        <Badge variant="outline">{organization.name}</Badge>
+                        <Badge variant="outline" className="text-[11px]">
+                          {organization.name}
+                        </Badge>
                       )}
                     </div>
                   </div>
@@ -132,7 +155,7 @@ export default function SettingsPage() {
                       required
                     />
                   </div>
-                  <div className="pt-2 border-t space-y-4">
+                  <div className="pt-4 border-t border-border space-y-4">
                     <p className="text-sm font-medium">Change Password (optional)</p>
                     <div className="space-y-2">
                       <Label htmlFor="current-password">Current Password</Label>
@@ -156,7 +179,7 @@ export default function SettingsPage() {
                     </div>
                   </div>
                   <Button type="submit" disabled={isSaving}>
-                    {isSaving ? <Spinner className="mr-2" /> : null}
+                    {isSaving ? <Spinner className="mr-2 size-4" /> : null}
                     Save Changes
                   </Button>
                 </form>
@@ -164,39 +187,53 @@ export default function SettingsPage() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="channels">
-            <ChannelsTab />
-          </TabsContent>
-
-          <TabsContent value="appearance">
+          <TabsContent value="appearance" className="mt-0">
             <Card>
               <CardHeader>
                 <CardTitle>Appearance</CardTitle>
                 <CardDescription>
-                  Customize how Lemon AI looks for you
+                  Choose how Lemon.ai looks across your devices.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="theme">Dark mode</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Toggle between light and dark theme
-                    </p>
-                  </div>
-                  <Switch
-                    id="theme"
-                    checked={theme === "dark"}
-                    onCheckedChange={(checked) =>
-                      setTheme(checked ? "dark" : "light")
-                    }
-                  />
+              <CardContent>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {themeOptions.map((opt) => {
+                    const active = theme === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setTheme(opt.id)}
+                        className={cn(
+                          "flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-all cursor-pointer hover:border-foreground/25",
+                          active
+                            ? "border-primary bg-primary/[0.04] ring-1 ring-primary/20"
+                            : "border-border bg-card"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "flex size-9 items-center justify-center rounded-lg border",
+                            active
+                              ? "border-primary/30 bg-primary text-primary-foreground"
+                              : "border-border bg-muted text-foreground"
+                          )}
+                        >
+                          <opt.icon className="size-4" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold text-foreground">{opt.label}</p>
+                          <p className="text-xs text-muted-foreground">{opt.desc}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
           </TabsContent>
-        </Tabs>
-      </div>
+        </div>
+      </Tabs>
     </div>
   );
 }
