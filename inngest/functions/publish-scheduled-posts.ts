@@ -76,7 +76,7 @@ export const publishScheduledPost = inngest.createFunction(
         })
             .populate({
                 path: "user_channel_id",
-                select: "+access_token +refresh_token handle profile_image profile_url channel_type_id provider_account_id token_expires_at",
+                select: "+access_token +refresh_token handle profile_image profile_url channel_type_id provider_account_id token_expires_at is_demo",
                 populate: {
                     path: "channel_type_id",
                     select: "type name color character_limit",
@@ -90,6 +90,10 @@ export const publishScheduledPost = inngest.createFunction(
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const uc = doc.user_channel_id as any
+        if (uc?.is_demo) {
+            await markPostPublished(doc._id.toString(), null)
+            return { demoPublished: true, id: doc._id.toString() } as unknown as PostType
+        }
         const ct = uc?.channel_type_id
         const mapped: PostType = {
             id: doc._id.toString(),
@@ -135,6 +139,10 @@ export const publishScheduledPost = inngest.createFunction(
        if(!post){
         logger.error("Post not found", { postId: event.data.postId })
         return { skipped: true, reason: "post_not_found" }
+       }
+       // eslint-disable-next-line @typescript-eslint/no-explicit-any
+       if ((post as any).demoPublished) {
+        return { published: true, demo: true }
        }
 
        const userChannel = post.user_channels

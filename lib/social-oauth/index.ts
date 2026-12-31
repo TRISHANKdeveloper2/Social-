@@ -7,6 +7,18 @@ function getEnv(key: string) {
   return value
 }
 
+export function isOAuthConfigured(type: ChannelTypeEnum): boolean {
+  const required = [
+    `${type}_AUTH_URL`,
+    `${type}_TOKEN_URL`,
+    `${type}_PROFILE_URL`,
+    `${type}_CLIENT_ID`,
+    `${type}_CLIENT_SECRET`,
+    `${type}_SCOPES`,
+  ];
+  return required.every((key) => Boolean(process.env[key]?.trim()));
+}
+
 function getConfig(type:ChannelTypeEnum) {
     return {
         authUrl: getEnv(`${type}_AUTH_URL`),

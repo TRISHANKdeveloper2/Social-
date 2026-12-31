@@ -21,7 +21,7 @@ export async function POST(
       _id: id,
       user_id: user._id,
     })
-      .select("_id status")
+      .populate({ path: "user_channel_id", select: "is_demo" })
       .lean();
 
     if (!post) {
@@ -32,6 +32,23 @@ export async function POST(
         { error: "Post already published" },
         { status: 400 }
       );
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const isDemoChannel = Boolean((post.user_channel_id as any)?.is_demo);
+    if (isDemoChannel) {
+      await ScheduledPost.updateOne(
+        { _id: id, user_id: user._id },
+        {
+          $set: {
+            status: "published",
+            published_at: new Date(),
+            published_url: null,
+            error_message: null,
+          },
+        }
+      );
+      return NextResponse.json({ success: true, demo: true });
     }
 
     await ScheduledPost.updateOne(

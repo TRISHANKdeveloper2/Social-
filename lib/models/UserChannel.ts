@@ -14,6 +14,7 @@ export interface IUserChannel extends Document {
   token_expires_at?: Date | null;
   is_connected: boolean;
   is_active: boolean;
+  is_demo?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -75,6 +76,10 @@ const UserChannelSchema = new Schema<IUserChannel>(
     is_active: {
       type: Boolean,
       default: true,
+    },
+    is_demo: {
+      type: Boolean,
+      default: false,
     },
   },
   {

@@ -3,8 +3,8 @@ import mongoose from "mongoose";
 import { ChannelTypeEnum } from "@/constants/channels";
 import { requireAuth } from "@/lib/auth/session";
 import { ensureBaseSeedData } from "@/lib/db/seed";
-import { ChannelType } from "@/lib/models";
-import { getOAuthProvider } from "@/lib/social-oauth";
+import { ChannelType, UserChannel } from "@/lib/models";
+import { getOAuthProvider, isOAuthConfigured } from "@/lib/social-oauth";
 import { createPkcePair, getPkceCookieName } from "@/lib/social-oauth/pkce";
 import { createOAuthState } from "@/lib/social-oauth/state";
 
@@ -38,12 +38,48 @@ export async function POST(request: NextRequest) {
     const appUrl =
       process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
     const redirectTo = `${appUrl}/settings`;
+    const typeEnum = channelType.type as ChannelTypeEnum;
 
-    const provider = getOAuthProvider(channelType.type as ChannelTypeEnum);
+    // Fallback to Demo / Sandbox connection when real OAuth credentials are not configured yet.
+    if (!isOAuthConfigured(typeEnum)) {
+      const cleanHandle = `demo_${channelType.type.toLowerCase()}`;
+      await UserChannel.findOneAndUpdate(
+        {
+          user_id: user._id,
+          channel_type_id: channelType._id,
+        },
+        {
+          $set: {
+            organization_id: user.organizationId ?? null,
+            provider_account_id: `demo_${channelType.type.toLowerCase()}_${user._id
+              .toString()
+              .slice(-6)}`,
+            handle: cleanHandle,
+            profile_image: null,
+            profile_url: null,
+            access_token: null,
+            refresh_token: null,
+            token_expires_at: null,
+            is_connected: true,
+            is_active: true,
+            is_demo: true,
+          },
+        },
+        { upsert: true, new: true }
+      );
+
+      const url = new URL(redirectTo);
+      url.searchParams.set("connected", "true");
+      url.searchParams.set("demo", "true");
+      url.searchParams.set("channelType", channelType.type);
+      return NextResponse.json({ url: url.toString(), demo: true });
+    }
+
+    const provider = getOAuthProvider(typeEnum);
     const state = createOAuthState({
       userId: user._id.toString(),
       channelTypeId: channelType._id.toString(),
-      channelType: channelType.type as ChannelTypeEnum,
+      channelType: typeEnum,
       redirectTo,
     });
 

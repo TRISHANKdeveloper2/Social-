@@ -25,6 +25,7 @@ export async function POST(request: NextRequest) {
           token_expires_at: null,
           is_connected: false,
           is_active: false,
+          is_demo: false,
         },
       },
       { new: true }

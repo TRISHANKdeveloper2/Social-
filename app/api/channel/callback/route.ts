@@ -102,6 +102,7 @@ export async function GET(request: NextRequest) {
           token_expires_at: token.expiresAt ? new Date(token.expiresAt) : null,
           is_connected: true,
           is_active: true,
+          is_demo: false,
         },
       },
       { upsert: true, new: true }

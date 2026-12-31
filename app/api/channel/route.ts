@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
         profile_image: userChannel?.profile_image ?? null,
         profile_url: userChannel?.profile_url ?? null,
         connected: userChannel?.is_connected ?? false,
+        is_demo: Boolean(userChannel?.is_demo),
       };
     });
 

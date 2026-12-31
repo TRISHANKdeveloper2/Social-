@@ -12,6 +12,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { PlusSignIcon } from '@hugeicons/core-free-icons';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
+import { Badge } from '../ui/badge';
 import { Spinner } from '../ui/spinner';
 
 function ChannelTabContent() {
@@ -32,11 +33,16 @@ function ChannelTabContent() {
         const connected = searchParams.get("connected")
         const error = searchParams.get("error")
         const channelType = searchParams.get("channelType")
+        const isDemo = searchParams.get("demo") === "true"
 
         if (!connected && !error) return
         queryClient.invalidateQueries({ queryKey: ["channels"] })
         if (connected) {
-            toast.success(`Successfully connected to ${channelType}`)
+            toast.success(
+                isDemo
+                    ? `Connected to ${channelType} (Demo mode — add real OAuth keys later for live posting)`
+                    : `Successfully connected to ${channelType}`
+            )
         }
         if (error) {
             toast.error(`Failed to connect to ${channelType}`)
@@ -145,7 +151,21 @@ function ChannelTabContent() {
                                             </div>
                                         </span>
 
-                                        <span className='font-medium'>{channel.name}</span>
+                                        <div className='flex flex-col'>
+                                            <div className='flex items-center gap-2'>
+                                                <span className='font-medium'>{channel.name}</span>
+                                                {channel.connected && channel.is_demo && (
+                                                    <Badge variant="outline" className="text-[10px] py-0 px-1.5">
+                                                        Demo
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                            {channel.connected && channel.handle && (
+                                                <span className='text-xs text-muted-foreground'>
+                                                    @{channel.handle}
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
 
                                     <Button variant={channel.connected ? "destructive" : "default"} size="sm"
