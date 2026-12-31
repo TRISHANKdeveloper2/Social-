@@ -64,10 +64,15 @@ export default function DashboardHeader() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [createPostOpen, setCreatePostOpen] = useState(false);
 
-  const meta = routeMeta[pathname] ?? {
-    title: "Workspace",
-    subtitle: "Lemon.ai",
-  };
+  const meta = pathname.startsWith("/admin/users/")
+    ? {
+        title: "Edit User",
+        subtitle: "Manage profile, role, plan & permissions",
+      }
+    : (routeMeta[pathname] ?? {
+        title: "Workspace",
+        subtitle: "Lemon.ai",
+      });
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {

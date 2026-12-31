@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
   CalendarClock,
   CheckCircle2,
   Layers,
+  Pencil,
   Plus,
   Search,
   ShieldCheck,
@@ -695,15 +697,29 @@ export default function AdminPage() {
                             </Button>
                           </td>
                           <td className="py-3 text-right">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              disabled={isSelf}
-                              onClick={() => deleteUserMutation.mutate(row.id)}
-                              aria-label={`Delete ${row.email}`}
-                            >
-                              <Trash2 className="size-4 text-destructive" />
-                            </Button>
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <Button
+                                asChild
+                                size="icon"
+                                variant="ghost"
+                                aria-label={`Edit ${row.email}`}
+                                title="Edit user"
+                              >
+                                <Link href={`/admin/users/${row.id}`}>
+                                  <Pencil className="size-4 text-muted-foreground hover:text-foreground" />
+                                </Link>
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                disabled={isSelf}
+                                onClick={() => deleteUserMutation.mutate(row.id)}
+                                aria-label={`Delete ${row.email}`}
+                                title="Delete user"
+                              >
+                                <Trash2 className="size-4 text-destructive" />
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       );

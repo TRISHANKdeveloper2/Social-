@@ -2,13 +2,133 @@ import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { USER_ROLES, isSuperAdminRole } from "@/lib/auth/constants";
+import { hashPassword } from "@/lib/auth/password";
 import { normalizeAllowedChannels } from "@/lib/auth/permissions";
 import { requireRole, serializeUser } from "@/lib/auth/session";
-import { CustomRole, User } from "@/lib/models";
+import {
+  CustomRole,
+  ScheduledPost,
+  User,
+  UserChannel,
+  Workspace,
+} from "@/lib/models";
 import { getEffectiveMaxWorkspaces } from "@/lib/workspaces";
+
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { user: actor, error } = await requireRole([
+      USER_ROLES.SUPER_ADMIN,
+      USER_ROLES.ADMIN,
+    ]);
+    if (error) return error;
+
+    const { id } = await params;
+    if (!id || !mongoose.isValidObjectId(id)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
+
+    const target = await User.findById(id)
+      .populate("organizationId", "name slug plan status allowed_channels")
+      .populate("customRoleId", "name slug permissions allowed_channels")
+      .lean();
+
+    if (!target) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    const isSuper = isSuperAdminRole(actor.role);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const org = target.organizationId as any;
+    const isPopulatedOrg = org && typeof org === "object" && "name" in org;
+    const targetOrgId = isPopulatedOrg
+      ? org._id.toString()
+      : target.organizationId
+      ? target.organizationId.toString()
+      : null;
+
+    if (!isSuper) {
+      if (
+        !actor.organizationId ||
+        targetOrgId !== actor.organizationId.toString()
+      ) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const customRole = target.customRoleId as any;
+    const isPopulatedRole =
+      customRole && typeof customRole === "object" && "name" in customRole;
+
+    const [workspaces, postsCount, connectedChannelsCount] = await Promise.all([
+      Workspace.find({ ownerId: target._id })
+        .select("_id name slug description isDefault createdAt")
+        .sort({ isDefault: -1, createdAt: 1 })
+        .lean(),
+      ScheduledPost.countDocuments({ user_id: target._id }),
+      UserChannel.countDocuments({ user_id: target._id }),
+    ]);
+
+    return NextResponse.json({
+      user: {
+        id: target._id.toString(),
+        name: target.name,
+        email: target.email,
+        role: target.role,
+        plan: target.plan,
+        status: target.status,
+        avatarUrl: target.avatarUrl ?? null,
+        organizationId: targetOrgId,
+        organizationName: isPopulatedOrg ? org.name : null,
+        organization_allowed_channels:
+          isPopulatedOrg && Array.isArray(org.allowed_channels)
+            ? org.allowed_channels
+            : null,
+        customRoleId: isPopulatedRole
+          ? customRole._id.toString()
+          : target.customRoleId
+          ? target.customRoleId.toString()
+          : null,
+        customRoleName: isPopulatedRole ? customRole.name : null,
+        maxWorkspaces: getEffectiveMaxWorkspaces(target),
+        allowed_channels: Array.isArray(target.allowed_channels)
+          ? target.allowed_channels
+          : null,
+        lastLoginAt: target.lastLoginAt
+          ? new Date(target.lastLoginAt).toISOString()
+          : null,
+        createdAt: new Date(target.createdAt).toISOString(),
+      },
+      stats: {
+        workspaceCount: workspaces.length,
+        postsCount,
+        connectedChannelsCount,
+      },
+      workspaces: workspaces.map((ws) => ({
+        id: ws._id.toString(),
+        name: ws.name,
+        slug: ws.slug,
+        description: ws.description || "",
+        isDefault: Boolean(ws.isDefault),
+        createdAt: ws.createdAt ? new Date(ws.createdAt).toISOString() : null,
+      })),
+    });
+  } catch (err) {
+    console.error("Admin get user error:", err);
+    return NextResponse.json(
+      { error: "Failed to load user" },
+      { status: 500 }
+    );
+  }
+}
 
 const updateUserSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
+  email: z.string().trim().toLowerCase().email().optional(),
+  password: z.string().min(6).max(128).optional(),
   role: z.enum(["super_admin", "admin", "user"]).optional(),
   plan: z.enum(["free", "pro", "premium"]).optional(),
   status: z.enum(["active", "suspended"]).optional(),
@@ -94,6 +214,34 @@ export async function PATCH(
       );
     }
 
+    if (parsed.data.email && parsed.data.email !== target.email) {
+      const existingEmail = await User.findOne({
+        email: parsed.data.email,
+        _id: { $ne: target._id },
+      })
+        .select("_id")
+        .lean();
+      if (existingEmail) {
+        return NextResponse.json(
+          { error: "That email address is already in use" },
+          { status: 409 }
+        );
+      }
+      target.email = parsed.data.email;
+    }
+
+    if (parsed.data.password) {
+      target.passwordHash = await hashPassword(parsed.data.password);
+    }
+
+    const effectiveOrgId =
+      isSuper && parsed.data.organizationId !== undefined
+        ? parsed.data.organizationId &&
+          mongoose.isValidObjectId(parsed.data.organizationId)
+          ? parsed.data.organizationId
+          : null
+        : target.organizationId?.toString() ?? null;
+
     if (parsed.data.customRoleId !== undefined) {
       if (!parsed.data.customRoleId) {
         target.customRoleId = null;
@@ -114,9 +262,8 @@ export async function PATCH(
           );
         }
         if (
-          target.organizationId &&
-          customRole.organizationId.toString() !==
-            target.organizationId.toString()
+          effectiveOrgId &&
+          customRole.organizationId.toString() !== effectiveOrgId
         ) {
           return NextResponse.json(
             { error: "Role does not belong to this user's organization" },
