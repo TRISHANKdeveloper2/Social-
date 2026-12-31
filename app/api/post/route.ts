@@ -9,6 +9,7 @@ import {
 import { requireAuth } from "@/lib/auth/session";
 import { ScheduledPost, UserChannel } from "@/lib/models";
 import { serializePostDoc } from "@/lib/serializers";
+import { validateExternalMediaUrl } from "@/lib/media-url";
 import { ensureActiveWorkspace } from "@/lib/workspaces";
 
 export async function GET(request: NextRequest) {
@@ -115,13 +116,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const normalizedPosts = posts
-      .filter((post) => !!post)
-      .map((post) => ({
-        channelTypeId: String(post.channelTypeId || ""),
-        content: String(post.content || "").trim(),
-        images: Array.isArray(post.images) ? post.images : [],
-      }));
+    let normalizedPosts: Array<{
+      channelTypeId: string;
+      content: string;
+      images: unknown[];
+      video_url: string | null;
+    }>;
+    try {
+      normalizedPosts = posts
+        .filter((post) => !!post)
+        .map((post) => ({
+          channelTypeId: String(post.channelTypeId || ""),
+          content: String(post.content || "").trim(),
+          images: Array.isArray(post.images) ? post.images : [],
+          video_url: validateExternalMediaUrl(
+            post.video_url ?? post.videoUrl ?? null
+          ),
+        }));
+    } catch (err) {
+      return NextResponse.json(
+        {
+          error:
+            err instanceof Error ? err.message : "Invalid video URL provided",
+        },
+        { status: 400 }
+      );
+    }
 
     if (normalizedPosts.length === 0) {
       return NextResponse.json(
@@ -231,8 +251,34 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const channelTypeById = new Map(
+      userChannels.map((uc) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const ct = uc.channel_type_id as any;
+        const ctId = ct?._id ? ct._id.toString() : String(ct);
+        return [ctId, String(ct?.type || "").toUpperCase()];
+      })
+    );
+
     const postStatus =
       status === POST_STATUS.DRAFT ? POST_STATUS.DRAFT : POST_STATUS.QUEUE;
+
+    if (postStatus === POST_STATUS.QUEUE) {
+      const missingYoutubeVideo = normalizedPosts.find(
+        (post) =>
+          channelTypeById.get(post.channelTypeId) === "YOUTUBE" &&
+          !post.video_url
+      );
+      if (missingYoutubeVideo) {
+        return NextResponse.json(
+          {
+            error:
+              "YouTube Shorts requires a Video URL (direct .mp4/.mov or public Google Drive link). Text-only YouTube Community Posts API is still in limited pilot.",
+          },
+          { status: 400 }
+        );
+      }
+    }
 
     const payload = normalizedPosts.map((post) => ({
       user_id: user._id,
@@ -241,6 +287,7 @@ export async function POST(request: NextRequest) {
       user_channel_id: connectedChannels.get(post.channelTypeId)!,
       content: post.content,
       images: post.images,
+      video_url: post.video_url,
       scheduled_at: new Date(scheduledAt),
       status: postStatus,
     }));

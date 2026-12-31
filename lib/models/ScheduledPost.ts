@@ -11,6 +11,7 @@ export interface IScheduledPost extends Document {
   user_channel_id: Types.ObjectId;
   content: string;
   images: IImageItem[];
+  video_url?: string | null;
   scheduled_at: Date;
   status: ScheduledPostStatus;
   published_at?: Date | null;
@@ -61,6 +62,10 @@ const ScheduledPostSchema = new Schema<IScheduledPost>(
     images: {
       type: [ImageItemSchema],
       default: [],
+    },
+    video_url: {
+      type: String,
+      default: null,
     },
     scheduled_at: {
       type: Date,

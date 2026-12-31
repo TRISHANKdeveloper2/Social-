@@ -7,8 +7,10 @@ import { ImageObject } from "@/types/post.type";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
 import { cn } from "@/lib/utils";
-import { AlertTriangle, Lightbulb, ScanEye, Wand2 } from "lucide-react";
+import { AlertTriangle, Lightbulb, ScanEye, Video, Wand2 } from "lucide-react";
 import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { Label } from "../ui/label";
 import { Skeleton } from "../ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { toast } from "sonner";
@@ -35,6 +37,7 @@ type PropsType = {
 type ChannelContent = {
     text: string
     images: ImageObject[]
+    videoUrl?: string
 }
 
 type ActionTabType = "ideas" | "ai" | "preview"
@@ -114,10 +117,11 @@ const CreatePostDialog = ({ open, onOpenChange, selectedDate }: PropsType) => {
                     status
                 })
             });
+            const json = await response.json().catch(() => null);
             if (!response.ok) {
-                throw new Error("Failed to create posts");
+                throw new Error(json?.error || "Failed to create posts");
             }
-            return response.json();
+            return json;
         },
         onSuccess: (data, variables) => {
             toast.success(`${data.posts.length} post(s) ${variables.status === POST_STATUS.DRAFT ? 'saved to draft' : 'scheduled'} successfully`);
@@ -128,7 +132,7 @@ const CreatePostDialog = ({ open, onOpenChange, selectedDate }: PropsType) => {
         },
         onError: (error: any) => {
             console.log("failed to create post", error)
-            toast.error("Failed to save post")
+            toast.error(error?.message || "Failed to save post")
         }
     })
 
@@ -260,12 +264,24 @@ const CreatePostDialog = ({ open, onOpenChange, selectedDate }: PropsType) => {
             return {
                 channelTypeId: channel.id,
                 content: content.text,
-                images: content.images
+                images: content.images,
+                video_url: content.videoUrl?.trim() || null,
             }
         })
         if (postToCreate.some((post) => !post.content)) {
             toast.error("Each selected channel must have content")
             return
+        }
+        if (status !== POST_STATUS.DRAFT) {
+            const missingYtVideo = selectedChannelsList.find(
+                (channel) =>
+                    channel.type === "YOUTUBE" &&
+                    !channelContent[channel.id]?.videoUrl?.trim()
+            )
+            if (missingYtVideo) {
+                toast.error("Please add a Video URL for YouTube Shorts (direct .mp4 or public Google Drive link).")
+                return
+            }
         }
 
         const parsedTime = parse(timeSlot, "h:mm a", new Date());
@@ -518,6 +534,36 @@ dark:text-amber-400">
                                                                     }
 
                                                                 />
+                                                                {channel.type === "YOUTUBE" && (
+                                                                    <div className="mt-3 rounded-lg border bg-muted/40 p-3 space-y-2">
+                                                                        <div className="flex items-center gap-1.5 text-xs font-medium">
+                                                                            <Video className="size-3.5 text-red-500" />
+                                                                            <Label htmlFor={`yt-video-${channel.id}`} className="text-xs font-medium">
+                                                                                YouTube Shorts / Video URL
+                                                                            </Label>
+                                                                        </div>
+                                                                        <Input
+                                                                            id={`yt-video-${channel.id}`}
+                                                                            type="url"
+                                                                            placeholder="https://... (direct .mp4/.mov or public Google Drive link)"
+                                                                            value={content?.videoUrl || ""}
+                                                                            onChange={(e) => {
+                                                                                const val = e.target.value;
+                                                                                setChannelContent((prev) => ({
+                                                                                    ...prev,
+                                                                                    [channel.id]: {
+                                                                                        ...content,
+                                                                                        videoUrl: val,
+                                                                                    },
+                                                                                }));
+                                                                            }}
+                                                                            className="h-8 text-xs bg-background"
+                                                                        />
+                                                                        <p className="text-[11px] text-muted-foreground leading-snug">
+                                                                            First line becomes video title. Vertical 9:16 (≤ 60s) publishes as a Short. Text-only Community Posts API is still in Google pilot.
+                                                                        </p>
+                                                                    </div>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     </AccordionContent>

@@ -6,7 +6,7 @@ import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { Badge } from "../ui/badge";
 import ScheduleToolbar from "./schedule-toolbar";
 import { Skeleton } from "../ui/skeleton";
-import { AlarmClockCheck, ExternalLink, LayoutList, Pin, Plus, Send } from "lucide-react";
+import { AlarmClockCheck, AlertCircle, ExternalLink, LayoutList, Pin, Plus, Send, Video } from "lucide-react";
 import { Button } from "../ui/button";
 import { format, formatDistanceToNow, isPast, parseISO } from "date-fns";
 import { Card, CardContent, CardFooter } from "../ui/card";
@@ -103,14 +103,22 @@ const ListView = ({ setCreatePostModalOpen }: {
       const res = await fetch(`/api/post/${postId}/publish`, {
         method: "POST"
       })
-      if (!res.ok) throw new Error("Failed to publish post");
-      return res.json();
+      const json = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(json?.error || "Failed to publish post");
+      return json;
     },
-    onSuccess: () => {
-      toast.success("Post processing...")
+    onSuccess: (json) => {
+      if (json?.published === false) {
+        toast.error(json?.error || "Failed to publish post")
+      } else {
+        toast.success("Post published!")
+      }
       queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] === "posts",
       });
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Failed to publish post")
     }
   })
 
@@ -267,6 +275,12 @@ const ListView = ({ setCreatePostModalOpen }: {
                                   <p className="whitespace-pre-wrap text-sm leading-6
                                 line-clamp-4
                                 ">{post.content}</p>
+                                  {post.status === "failed" && post.error_message && (
+                                    <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                                      <AlertCircle className="size-3.5 mt-0.5 shrink-0" />
+                                      <span className="leading-snug">{post.error_message}</span>
+                                    </div>
+                                  )}
                                 </div>
 
                                 <div className="max-h-[165px] overflow-hidden rounded-2xl
@@ -277,8 +291,19 @@ const ListView = ({ setCreatePostModalOpen }: {
                                       alt="Post media"
                                       className="h-full w-full object-cover"
                                     />
+                                  ) : post.video_url ? (
+                                    <a
+                                      href={post.video_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="flex h-full min-h-[110px] flex-col items-center justify-center gap-1.5 px-4 text-center text-xs text-muted-foreground hover:text-foreground transition-colors"
+                                    >
+                                      <Video className="size-6 text-red-500" />
+                                      <span className="font-medium text-foreground">Video attached</span>
+                                      <span className="truncate max-w-full underline">{post.video_url}</span>
+                                    </a>
                                   ) : (
-                                    <div className="flex h-full-center justify-center text-sm text-muted-foreground">
+                                    <div className="flex h-full min-h-[110px] items-center justify-center text-sm text-muted-foreground">
                                       No media
                                     </div>
                                   )}
@@ -323,7 +348,7 @@ const ListView = ({ setCreatePostModalOpen }: {
                                         Reschedule
                                       </Button>
 
-                                      {post.status === "draft" && (
+                                      {(post.status === "draft" || post.status === "failed") && (
                                         <Button variant="outline"
                                           disabled={publishPostMutation.isPending}
                                           onClick={() => handlePublishNow(post)}
@@ -361,6 +386,7 @@ const ListView = ({ setCreatePostModalOpen }: {
           id: selectedPostForEdit.id,
           content: selectedPostForEdit.content,
           images: selectedPostForEdit.images || [],
+          videoUrl: selectedPostForEdit.video_url ?? null,
           scheduledDate: selectedPostForEdit.scheduled_at,
           userChannelId: selectedPostForEdit.user_channel_id || "",
           channel: selectedPostForEdit.user_channels?.channel_types ? {

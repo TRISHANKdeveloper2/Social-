@@ -7,9 +7,12 @@ import {
     Wand2,
     ScanEye,
     Lightbulb,
+    Video,
 } from "lucide-react"
 import { ScheduleDatePicker } from "./schedule-date-picker"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
     Dialog,
     DialogContent,
@@ -38,6 +41,7 @@ interface EditPostDialogProps {
         id: string
         content: string
         images: ImageObject[]
+        videoUrl?: string | null
         userChannelId: string
         scheduledDate: string
         channel?: ChannelType | null
@@ -62,10 +66,11 @@ export function EditPostDialog({
     const queryClient = useQueryClient();
 
     const updatePostMutation = useMutation({
-        mutationFn: async ({ postId, content, images, scheduledAt, status }: {
+        mutationFn: async ({ postId, content, images, videoUrl, scheduledAt, status }: {
             postId: string,
             content: string,
             images: ImageObject[],
+            videoUrl?: string | null,
             scheduledAt: string,
             status?: PostStatus,
             userChannelId: string
@@ -76,12 +81,14 @@ export function EditPostDialog({
                 body: JSON.stringify({
                     content,
                     images,
+                    video_url: videoUrl || null,
                     scheduledAt,
                     status
                 })
             });
-            if (!response.ok) throw new Error("Failed to update post");
-            return response.json();
+            const json = await response.json().catch(() => null);
+            if (!response.ok) throw new Error(json?.error || "Failed to update post");
+            return json;
         },
         onSuccess: (data, variables) => {
             toast.success(`Post ${variables.status === POST_STATUS.DRAFT ? "saved to drafts" : "rescheduled"} successfully!`);
@@ -96,6 +103,7 @@ export function EditPostDialog({
 
     const [content, setContent] = React.useState("")
     const [images, setImages] = React.useState<ImageObject[]>([])
+    const [videoUrl, setVideoUrl] = React.useState("")
     const [date, setDate] = React.useState<Date | undefined>(new Date())
     const [time, setTime] = React.useState<string>("")
     const [selectedRightTab, setSeletedRightTab] = React.useState<ActionTabType | null>(null)
@@ -105,6 +113,7 @@ export function EditPostDialog({
             if (post) {
                 setContent(post.content)
                 setImages(post.images ?? [])
+                setVideoUrl(post.videoUrl ?? "")
                 const date = new Date(post.scheduledDate)
                 setDate(date)
                 // Extract time from scheduledDate
@@ -122,6 +131,14 @@ export function EditPostDialog({
 
     const handleUpdate = (status?: PostStatus) => {
         if (!post) return
+        if (
+            status !== POST_STATUS.DRAFT &&
+            channel?.type === "YOUTUBE" &&
+            !videoUrl.trim()
+        ) {
+            toast.error("Please add a Video URL for YouTube Shorts (direct .mp4 or public Google Drive link).")
+            return
+        }
         const parsedTime = parse(time, "h:mm a", new Date())
         const finalDate = set(date || new Date(), {
             hours: parsedTime.getHours(),
@@ -134,6 +151,7 @@ export function EditPostDialog({
             postId: post.id,
             content,
             images,
+            videoUrl: videoUrl.trim() || null,
             scheduledAt: finalDate.toISOString(),
             status: status,
             userChannelId: post.userChannelId
@@ -201,7 +219,7 @@ export function EditPostDialog({
                                                 value={content}
                                                 images={images}
                                                 placeholder="Start writing or get inspired by AI..."
-                                                minHeight={350}
+                                                minHeight={channel?.type === "YOUTUBE" ? 260 : 350}
                                                 contentClass="text-[15px] placeholder:opacity-50 pt-0!"
                                                 showAIAssistant={true}
                                                 onAIAssistantClick={() => handleSelectRightTab("ai")}
@@ -220,6 +238,27 @@ export function EditPostDialog({
                                                     </div>
                                                 }
                                             />
+                                            {channel?.type === "YOUTUBE" && (
+                                                <div className="mt-3 rounded-lg border bg-muted/40 p-3 space-y-2">
+                                                    <div className="flex items-center gap-1.5 text-xs font-medium">
+                                                        <Video className="size-3.5 text-red-500" />
+                                                        <Label htmlFor="edit-yt-video-url" className="text-xs font-medium">
+                                                            YouTube Shorts / Video URL
+                                                        </Label>
+                                                    </div>
+                                                    <Input
+                                                        id="edit-yt-video-url"
+                                                        type="url"
+                                                        placeholder="https://... (direct .mp4/.mov or public Google Drive link)"
+                                                        value={videoUrl}
+                                                        onChange={(e) => setVideoUrl(e.target.value)}
+                                                        className="h-8 text-xs bg-background"
+                                                    />
+                                                    <p className="text-[11px] text-muted-foreground leading-snug">
+                                                        First line becomes video title. Vertical 9:16 (≤ 60s) publishes as a Short.
+                                                    </p>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 </div>

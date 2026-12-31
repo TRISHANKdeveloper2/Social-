@@ -5,6 +5,7 @@ import { hasWorkspacePermission } from "@/lib/auth/permissions";
 import { requireAuth } from "@/lib/auth/session";
 import { ScheduledPost } from "@/lib/models";
 import { serializePostDoc } from "@/lib/serializers";
+import { validateExternalMediaUrl } from "@/lib/media-url";
 
 export async function PATCH(
   request: NextRequest,
@@ -27,21 +28,36 @@ export async function PATCH(
       return NextResponse.json({ error: "Invalid post ID" }, { status: 400 });
     }
 
-    const { content, images, scheduledAt, status } = await request.json();
+    const { content, images, video_url, videoUrl, scheduledAt, status } =
+      await request.json();
 
     const updateData: Record<string, unknown> = {};
     if (typeof content === "string" && content.trim()) {
       updateData.content = content;
     }
     if (Array.isArray(images)) updateData.images = images;
+    if (video_url !== undefined || videoUrl !== undefined) {
+      try {
+        updateData.video_url = validateExternalMediaUrl(video_url ?? videoUrl);
+      } catch (err) {
+        return NextResponse.json(
+          {
+            error:
+              err instanceof Error ? err.message : "Invalid video URL provided",
+          },
+          { status: 400 }
+        );
+      }
+    }
     if (scheduledAt) updateData.scheduled_at = new Date(scheduledAt);
     updateData.status =
       status === POST_STATUS.DRAFT ? POST_STATUS.DRAFT : POST_STATUS.QUEUE;
+    updateData.error_message = null;
 
     const updated = await ScheduledPost.findOneAndUpdate(
       { _id: id, user_id: user._id },
       { $set: updateData },
-      { new: true }
+      { returnDocument: "after" }
     ).lean();
 
     if (!updated) {

@@ -7,6 +7,7 @@ import {
   getAppBaseUrl,
   getResolvedOAuthForType,
 } from "@/lib/social-oauth/config";
+import { normalizeVideoDownloadUrl } from "@/lib/media-url";
 import type { ImageObject } from "@/types/post.type";
 
 export interface PublishResult {
@@ -190,6 +191,12 @@ async function publishPostByIdInternal(
         userId: uc.provider_account_id,
         content: doc.content,
         images,
+      });
+    } else if (providerType === ChannelTypeEnum.YOUTUBE) {
+      publishedUrl = await publishToYouTube({
+        accessToken: currentAccessToken,
+        content: doc.content,
+        videoUrl: doc.video_url ?? null,
       });
     } else {
       throw new Error(
@@ -697,6 +704,158 @@ async function publishToInstagram({
     );
   }
   return `https://www.instagram.com/p/${publishData.id}`;
+}
+
+const MAX_YOUTUBE_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB safety cap
+
+async function publishToYouTube({
+  accessToken,
+  content,
+  videoUrl,
+}: {
+  accessToken: string;
+  content: string;
+  videoUrl?: string | null;
+}) {
+  if (!videoUrl || !videoUrl.trim()) {
+    throw new Error(
+      "YouTube Shorts requires a Video URL (direct .mp4/.mov or public Google Drive link). Text-only YouTube Community Posts API is still in limited pilot."
+    );
+  }
+
+  const downloadUrl = normalizeVideoDownloadUrl(videoUrl);
+  const videoRes = await fetch(downloadUrl, { redirect: "follow" });
+  if (!videoRes.ok) {
+    throw new Error(
+      `Failed to download video from URL (${videoRes.status}). Make sure the link is public.`
+    );
+  }
+
+  const rawContentType =
+    videoRes.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ||
+    "";
+  if (rawContentType.includes("text/html")) {
+    throw new Error(
+      "Video URL returned an HTML page instead of a video file. Use a direct .mp4/.mov link or make sure the Google Drive file is set to 'Anyone with the link'."
+    );
+  }
+
+  const contentLengthHeader = Number(videoRes.headers.get("content-length") || 0);
+  if (contentLengthHeader > MAX_YOUTUBE_VIDEO_BYTES) {
+    throw new Error(
+      "Video file is larger than 100 MB. Please use a smaller Short video."
+    );
+  }
+
+  const videoBytes = await videoRes.arrayBuffer();
+  if (videoBytes.byteLength === 0) {
+    throw new Error("Downloaded video file is empty.");
+  }
+  if (videoBytes.byteLength > MAX_YOUTUBE_VIDEO_BYTES) {
+    throw new Error(
+      "Video file is larger than 100 MB. Please use a smaller Short video."
+    );
+  }
+
+  const videoMimeType = rawContentType.startsWith("video/")
+    ? rawContentType
+    : "video/mp4";
+
+  const lines = content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const title = (lines[0] || "Short Video").slice(0, 100);
+  const description = content.trim().slice(0, 5000);
+
+  const initPayload = {
+    snippet: {
+      title,
+      description,
+      categoryId: "22",
+    },
+    status: {
+      privacyStatus: "public",
+      selfDeclaredMadeForKids: false,
+    },
+    paidProductPlacementDetails: {
+      hasPaidProductPlacement: false,
+    },
+  };
+
+  let initRes = await fetch(
+    "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status,paidProductPlacementDetails",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json; charset=UTF-8",
+        "X-Upload-Content-Length": String(videoBytes.byteLength),
+        "X-Upload-Content-Type": videoMimeType,
+      },
+      body: JSON.stringify(initPayload),
+    }
+  );
+
+  // Fallback if paidProductPlacementDetails part is rejected
+  if (initRes.status === 400) {
+    const errText = await initRes.clone().text();
+    if (errText.toLowerCase().includes("paidproductplacement")) {
+      initRes = await fetch(
+        "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Length": String(videoBytes.byteLength),
+            "X-Upload-Content-Type": videoMimeType,
+          },
+          body: JSON.stringify({
+            snippet: initPayload.snippet,
+            status: initPayload.status,
+          }),
+        }
+      );
+    }
+  }
+
+  if (!initRes.ok) {
+    const errText = await initRes.text();
+    const errData = safeJsonParse(errText);
+    const reason =
+      errData?.error?.message ||
+      errText ||
+      `HTTP ${initRes.status}`;
+    throw new Error(`YouTube upload init failed: ${reason}`);
+  }
+
+  const uploadUrl = initRes.headers.get("location");
+  if (!uploadUrl) {
+    throw new Error("YouTube did not return a resumable upload URL.");
+  }
+
+  const uploadRes = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: {
+      "Content-Type": videoMimeType,
+      "Content-Length": String(videoBytes.byteLength),
+    },
+    body: videoBytes,
+  });
+
+  const uploadText = await uploadRes.text();
+  const uploadData = safeJsonParse(uploadText);
+
+  if (!uploadRes.ok || !uploadData?.id) {
+    const reason =
+      uploadData?.error?.message ||
+      uploadText ||
+      `HTTP ${uploadRes.status}`;
+    throw new Error(`YouTube video upload failed: ${reason}`);
+  }
+
+  return `https://www.youtube.com/shorts/${uploadData.id}`;
 }
 
 async function saveRefreshedToken(

@@ -28,6 +28,7 @@ export function serializePostDoc(doc: any) {
     user_id: toIdString(doc.user_id),
     content: doc.content,
     images: Array.isArray(doc.images) ? doc.images : [],
+    video_url: doc.video_url ?? null,
     scheduled_at: toIsoString(doc.scheduled_at) ?? new Date().toISOString(),
     status: doc.status,
     published_at: toIsoString(doc.published_at),
