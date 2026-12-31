@@ -3,12 +3,17 @@
 import { Suspense, useState, useEffect } from "react";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Copy, ExternalLink } from "lucide-react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { PlusSignIcon } from "@hugeicons/core-free-icons";
 import { ChannelTypeEnum, getChannelIcon } from "@/constants/channels";
 import { ChannelType } from "@/types/channel.type";
+import {
+  LinkedInConnectDialog,
+  LinkedInSelectPageDialog,
+  type LinkedInAccountMode,
+} from "./linkedin-connect-dialog";
 import { cn } from "@/lib/utils";
 import {
   Card,
@@ -33,12 +38,16 @@ import { Badge } from "../ui/badge";
 import { Spinner } from "../ui/spinner";
 
 function ChannelTabContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
 
   const [isBlueskyOpen, setIsBlueskyOpen] = useState(false);
   const [blueskyHandle, setBlueskyHandle] = useState("");
   const [blueskyPassword, setBlueskyPassword] = useState("");
+  const [linkedInChannelId, setLinkedInChannelId] = useState<string | null>(null);
+
+  const selectAccountPendingId = searchParams.get("selectAccount");
 
   const { data: channelsData, isPending } = useQuery({
     queryKey: ["channels"],
@@ -79,17 +88,24 @@ function ChannelTabContent() {
     searchParams.get("connect") === ChannelTypeEnum.BLUESKY || isBlueskyOpen;
 
   const connectMutation = useMutation({
-    mutationFn: async (channelTypeId: string) => {
+    mutationFn: async ({
+      channelTypeId,
+      accountMode,
+    }: {
+      channelTypeId: string;
+      accountMode?: LinkedInAccountMode;
+    }) => {
       const res = await fetch("/api/channel/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channelTypeId }),
+        body: JSON.stringify({ channelTypeId, accountMode }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to start connection");
       return data;
     },
     onSuccess: (data) => {
+      setLinkedInChannelId(null);
       if (data.authMethod === "app_password") {
         setIsBlueskyOpen(true);
         return;
@@ -153,8 +169,12 @@ function ChannelTabContent() {
       setIsBlueskyOpen(true);
       return;
     }
+    if (channel.type === ChannelTypeEnum.LINKEDIN) {
+      setLinkedInChannelId(channel.id);
+      return;
+    }
     if (connectMutation.isPending) return;
-    connectMutation.mutate(channel.id);
+    connectMutation.mutate({ channelTypeId: channel.id });
   };
 
   const handleDisconnect = (userChannelId: string) => {
@@ -283,6 +303,17 @@ function ChannelTabContent() {
                                 Connected
                               </Badge>
                             )}
+                            {channel.connected &&
+                              channel.type === ChannelTypeEnum.LINKEDIN && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] py-0 px-1.5"
+                                >
+                                  {channel.account_type === "organization"
+                                    ? "Company Page"
+                                    : "Personal"}
+                                </Badge>
+                              )}
                             {!channel.connected && isBluesky && (
                               <Badge
                                 variant="secondary"
@@ -301,9 +332,11 @@ function ChannelTabContent() {
                             )}
                           </div>
 
-                          {channel.connected && channel.handle ? (
+                          {channel.connected && (channel.account_name || channel.handle) ? (
                             <span className="text-xs text-muted-foreground">
-                              @{channel.handle}
+                              {channel.account_type === "organization"
+                                ? channel.account_name || channel.handle
+                                : `@${channel.handle || channel.account_name}`}
                             </span>
                           ) : needsKeys &&
                             channel.missing_keys &&
@@ -334,7 +367,7 @@ function ChannelTabContent() {
                         }
                       >
                         {((connectMutation.isPending &&
-                          connectMutation.variables === channel.id) ||
+                          connectMutation.variables?.channelTypeId === channel.id) ||
                           (disconnectMutation.isPending &&
                             disconnectMutation.variables ===
                               channel.user_channel_id)) && (
@@ -420,6 +453,28 @@ function ChannelTabContent() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <LinkedInConnectDialog
+        open={Boolean(linkedInChannelId)}
+        onOpenChange={(open) => {
+          if (!open) setLinkedInChannelId(null);
+        }}
+        isLoading={connectMutation.isPending}
+        onConfirm={(mode) => {
+          if (!linkedInChannelId) return;
+          connectMutation.mutate({
+            channelTypeId: linkedInChannelId,
+            accountMode: mode,
+          });
+        }}
+      />
+
+      <LinkedInSelectPageDialog
+        pendingId={selectAccountPendingId}
+        onClose={() => {
+          router.replace("/settings");
+        }}
+      />
     </>
   );
 }

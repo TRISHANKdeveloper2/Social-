@@ -14,6 +14,10 @@ import {
   getEffectiveSystemSettings,
   resolveChannelOAuthFromDoc,
 } from "@/lib/social-oauth/config";
+import {
+  getLinkedInScopesForMode,
+  type LinkedInAccountMode,
+} from "@/lib/social-oauth/linkedin";
 import { createPkcePair, getPkceCookieName } from "@/lib/social-oauth/pkce";
 import { createOAuthState } from "@/lib/social-oauth/state";
 
@@ -35,7 +39,12 @@ export async function POST(request: NextRequest) {
     await ensureBaseSeedData();
     const { activeWorkspaceId } = await ensureActiveWorkspace(user);
 
-    const { channelTypeId } = await request.json();
+    const body = await request.json();
+    const channelTypeId = body?.channelTypeId as string | undefined;
+    const rawAccountMode = body?.accountMode;
+    const accountMode: LinkedInAccountMode =
+      rawAccountMode === "organization" ? "organization" : "personal";
+
     if (!channelTypeId || !mongoose.isValidObjectId(channelTypeId)) {
       return NextResponse.json(
         { error: "Valid channel type ID is required" },
@@ -85,7 +94,11 @@ export async function POST(request: NextRequest) {
 
     if (!resolved.configured || !resolved.config) {
       if (systemSettings.enableDemoChannels) {
-        const cleanHandle = `demo_${channelType.type.toLowerCase()}`;
+        const isLinkedInOrg =
+          typeEnum === ChannelTypeEnum.LINKEDIN && accountMode === "organization";
+        const cleanHandle = isLinkedInOrg
+          ? "demo_linkedin_company"
+          : `demo_${channelType.type.toLowerCase()}`;
         await UserChannel.findOneAndUpdate(
           {
             user_id: user._id,
@@ -99,6 +112,8 @@ export async function POST(request: NextRequest) {
               provider_account_id: `demo_${channelType.type.toLowerCase()}_${user._id
                 .toString()
                 .slice(-6)}`,
+              account_type: isLinkedInOrg ? "organization" : "personal",
+              account_name: isLinkedInOrg ? "Demo Company Page" : cleanHandle,
               handle: cleanHandle,
               profile_image: null,
               profile_url: null,
@@ -131,12 +146,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const provider = getOAuthProvider(typeEnum, resolved.config);
+    const effectiveConfig =
+      typeEnum === ChannelTypeEnum.LINKEDIN
+        ? {
+            ...resolved.config,
+            scope: getLinkedInScopesForMode(accountMode, resolved.config.scope),
+          }
+        : resolved.config;
+
+    const provider = getOAuthProvider(typeEnum, effectiveConfig);
     const state = createOAuthState({
       userId: user._id.toString(),
       workspaceId: activeWorkspaceId.toString(),
       channelTypeId: channelType._id.toString(),
       channelType: typeEnum,
+      accountMode: typeEnum === ChannelTypeEnum.LINKEDIN ? accountMode : undefined,
       redirectTo,
     });
 

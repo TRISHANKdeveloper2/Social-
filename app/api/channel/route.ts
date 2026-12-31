@@ -60,6 +60,8 @@ export async function GET(request: NextRequest) {
         color: ct.color,
         character_limit: ct.character_limit,
         user_channel_id: userChannel ? userChannel._id.toString() : null,
+        account_type: userChannel?.account_type ?? "personal",
+        account_name: userChannel?.account_name ?? null,
         handle: userChannel?.handle ?? null,
         profile_image: userChannel?.profile_image ?? null,
         profile_url: userChannel?.profile_url ?? null,

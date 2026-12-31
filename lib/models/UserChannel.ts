@@ -1,5 +1,7 @@
 import mongoose, { Schema, type Document, type Model, type Types } from "mongoose";
 
+export type ChannelAccountType = "personal" | "organization";
+
 export interface IUserChannel extends Document {
   _id: Types.ObjectId;
   user_id: Types.ObjectId;
@@ -7,6 +9,8 @@ export interface IUserChannel extends Document {
   workspace_id?: Types.ObjectId | null;
   channel_type_id: Types.ObjectId;
   provider_account_id?: string | null;
+  account_type?: ChannelAccountType | null;
+  account_name?: string | null;
   handle?: string | null;
   profile_image?: string | null;
   profile_url?: string | null;
@@ -47,6 +51,15 @@ const UserChannelSchema = new Schema<IUserChannel>(
       index: true,
     },
     provider_account_id: {
+      type: String,
+      default: null,
+    },
+    account_type: {
+      type: String,
+      enum: ["personal", "organization"],
+      default: "personal",
+    },
+    account_name: {
       type: String,
       default: null,
     },

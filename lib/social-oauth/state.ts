@@ -14,6 +14,7 @@ export type OAuthStatePayload = {
   workspaceId?: string;
   channelTypeId: string;
   channelType: ChannelTypeEnum;
+  accountMode?: "personal" | "organization";
   redirectTo?: string;
   exp: number;
 };

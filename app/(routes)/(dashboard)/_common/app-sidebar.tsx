@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 import Logo from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getChannelIcon, getChannelUrl } from "@/constants/channels";
+import { ChannelTypeEnum, getChannelIcon, getChannelUrl } from "@/constants/channels";
 import { ChannelType } from "@/types/channel.type";
 import { useAuth } from "@/components/auth-provider";
 import UserMenu, { formatRoleLabel } from "@/components/user-menu";
@@ -41,6 +41,10 @@ import { Badge } from "@/components/ui/badge";
 import ChannelAvatar from "@/components/channel-avatar";
 import CreatePostDialog from "@/components/schedule/create-post-dialog";
 import WorkspaceSwitcher from "@/components/workspace-switcher";
+import {
+  LinkedInConnectDialog,
+  type LinkedInAccountMode,
+} from "@/components/settings/linkedin-connect-dialog";
 
 const workspaceNav = [
   { name: "Schedule", href: "/schedule", icon: Calendar },
@@ -59,17 +63,24 @@ const AppSidebar = () => {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
   const [isCreatePostOpen, setIsCreatePostOpen] = useState<boolean>(false);
+  const [linkedInChannelId, setLinkedInChannelId] = useState<string | null>(null);
 
   const secondaryNav = isAdmin
     ? [...accountNav, { name: "Admin Panel", href: "/admin", icon: ShieldCheck }]
     : accountNav;
 
   const connectMutation = useMutation({
-    mutationFn: async (channelTypeId: string) => {
+    mutationFn: async ({
+      channelTypeId,
+      accountMode,
+    }: {
+      channelTypeId: string;
+      accountMode?: LinkedInAccountMode;
+    }) => {
       const res = await fetch("/api/channel/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channelTypeId }),
+        body: JSON.stringify({ channelTypeId, accountMode }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -78,6 +89,7 @@ const AppSidebar = () => {
       return data;
     },
     onSuccess: ({ url }) => {
+      setLinkedInChannelId(null);
       window.location.href = url;
     },
     onError: (error: Error) => {
@@ -108,9 +120,14 @@ const AppSidebar = () => {
   const progressPct =
     totalChannels > 0 ? Math.min(100, Math.round((connectedCount / totalChannels) * 100)) : 0;
 
-  const handleConnect = (channelTypeId: string) => {
+  const handleConnect = (channel: ChannelType) => {
+    if (channel.type === ChannelTypeEnum.LINKEDIN) {
+      closeMobile();
+      setLinkedInChannelId(channel.id);
+      return;
+    }
     if (connectMutation.isPending) return;
-    connectMutation.mutate(channelTypeId);
+    connectMutation.mutate({ channelTypeId: channel.id });
   };
 
   const closeMobile = () => {
@@ -195,16 +212,18 @@ const AppSidebar = () => {
                     </div>
                   ) : (
                     connectedChannels.map((channel: ChannelType) => {
-                      const url = getChannelUrl(channel.type);
+                      const url =
+                        channel.profile_url ||
+                        `${getChannelUrl(channel.type)}/${channel.handle}`;
                       return (
                         <SidebarMenuItem key={channel.id}>
                           <SidebarMenuButton
                             asChild
-                            tooltip={channel.handle || channel.name}
+                            tooltip={channel.account_name || channel.handle || channel.name}
                             className="h-9 rounded-lg"
                           >
                             <a
-                              href={`${url}/${channel.handle}`}
+                              href={url}
                               target="_blank"
                               rel="noreferrer"
                               className="w-full flex items-center gap-2"
@@ -215,7 +234,11 @@ const AppSidebar = () => {
                                 type={channel.type}
                                 color={channel.color}
                                 profileImage={channel.profile_image}
-                                name={!isCollapsed ? channel.handle || channel.name : ""}
+                                name={
+                                  !isCollapsed
+                                    ? channel.account_name || channel.handle || channel.name
+                                    : ""
+                                }
                               />
                             </a>
                           </SidebarMenuButton>
@@ -258,7 +281,7 @@ const AppSidebar = () => {
                               type="button"
                               className="w-full flex items-center gap-2"
                               disabled={connectMutation.isPending}
-                              onClick={() => handleConnect(channel.id)}
+                              onClick={() => handleConnect(channel)}
                             >
                               <span className="relative shrink-0">
                                 {icon ? (
@@ -390,6 +413,21 @@ const AppSidebar = () => {
       </Sidebar>
 
       <CreatePostDialog open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen} />
+
+      <LinkedInConnectDialog
+        open={Boolean(linkedInChannelId)}
+        onOpenChange={(open) => {
+          if (!open) setLinkedInChannelId(null);
+        }}
+        isLoading={connectMutation.isPending}
+        onConfirm={(mode) => {
+          if (!linkedInChannelId) return;
+          connectMutation.mutate({
+            channelTypeId: linkedInChannelId,
+            accountMode: mode,
+          });
+        }}
+      />
     </>
   );
 };

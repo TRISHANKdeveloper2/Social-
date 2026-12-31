@@ -163,6 +163,7 @@ async function publishPostByIdInternal(
         accessToken: currentAccessToken,
         text: doc.content,
         authorId: uc.provider_account_id,
+        isOrganization: uc.account_type === "organization",
         images,
       });
     } else if (providerType === ChannelTypeEnum.BLUESKY) {
@@ -355,24 +356,29 @@ async function publishToLinkedIn({
   accessToken,
   text,
   authorId,
+  isOrganization = false,
   images,
 }: {
   accessToken: string;
   text: string;
   authorId?: string | null;
+  isOrganization?: boolean;
   images?: ImageObject[];
 }) {
   if (!authorId) throw new Error("Missing LinkedIn provider account id.");
+  const authorUrn = isOrganization
+    ? `urn:li:organization:${authorId}`
+    : `urn:li:person:${authorId}`;
   const imageUrn = images?.[0]?.url
     ? await uploadLinkedInImage({
         accessToken,
-        authorId,
+        authorUrn,
         imageUrl: images[0].url,
       })
     : null;
 
   const body: Record<string, unknown> = {
-    author: `urn:li:person:${authorId}`,
+    author: authorUrn,
     commentary: text,
     visibility: "PUBLIC",
     distribution: {
@@ -409,7 +415,7 @@ async function publishToLinkedIn({
       (response.status === 426 ||
         String(data?.code || "").includes("NONEXISTENT_VERSION"))
     ) {
-      return publishToLinkedInUgcFallback({ accessToken, text, authorId });
+      return publishToLinkedInUgcFallback({ accessToken, text, authorUrn });
     }
     throw new Error(
       data?.message || `Failed to publish to LinkedIn (${response.status}): ${responseText}`
@@ -425,11 +431,11 @@ async function publishToLinkedIn({
 async function publishToLinkedInUgcFallback({
   accessToken,
   text,
-  authorId,
+  authorUrn,
 }: {
   accessToken: string;
   text: string;
-  authorId: string;
+  authorUrn: string;
 }) {
   const res = await fetch("https://api.linkedin.com/v2/ugcPosts", {
     method: "POST",
@@ -439,7 +445,7 @@ async function publishToLinkedInUgcFallback({
       "X-Restli-Protocol-Version": "2.0.0",
     },
     body: JSON.stringify({
-      author: `urn:li:person:${authorId}`,
+      author: authorUrn,
       lifecycleState: "PUBLISHED",
       specificContent: {
         "com.linkedin.ugc.ShareContent": {
@@ -465,11 +471,11 @@ async function publishToLinkedInUgcFallback({
 
 async function uploadLinkedInImage({
   accessToken,
-  authorId,
+  authorUrn,
   imageUrl,
 }: {
   accessToken: string;
-  authorId: string;
+  authorUrn: string;
   imageUrl: string;
 }) {
   const initResponse = await fetch(
@@ -483,7 +489,7 @@ async function uploadLinkedInImage({
         "Linkedin-Version": LINKEDIN_API_VERSION,
       },
       body: JSON.stringify({
-        initializeUploadRequest: { owner: `urn:li:person:${authorId}` },
+        initializeUploadRequest: { owner: authorUrn },
       }),
     }
   );

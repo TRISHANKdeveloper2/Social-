@@ -4,12 +4,13 @@ import { ensureActiveWorkspace } from "@/lib/workspaces";
 import { ChannelTypeEnum } from "@/constants/channels";
 import { getCurrentUser } from "@/lib/auth/session";
 import { encrypt } from "@/lib/encryption";
-import { UserChannel } from "@/lib/models";
+import { PendingOAuthConnection, UserChannel } from "@/lib/models";
 import { getOAuthProvider } from "@/lib/social-oauth";
 import {
   getAppBaseUrl,
   getResolvedOAuthForType,
 } from "@/lib/social-oauth/config";
+import { fetchLinkedInOrganizations } from "@/lib/social-oauth/linkedin";
 import { getPkceCookieName } from "@/lib/social-oauth/pkce";
 import { verifyOAuthState } from "@/lib/social-oauth/state";
 import { OAuthProvider } from "@/lib/social-oauth/types";
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const stateParams = searchParams.get("state");
   const providerError = searchParams.get("error");
+  const providerErrorDesc = searchParams.get("error_description");
 
   if (!stateParams) {
     return buildRedirectUrl(appUrl, "/settings", {
@@ -54,7 +56,7 @@ export async function GET(request: NextRequest) {
       const response = buildRedirectUrl(appUrl, redirectTo, {
         connected: "false",
         channelType: state.channelType,
-        error: providerError,
+        error: providerErrorDesc || providerError,
       });
       response.cookies.delete(pkceCookieName);
       return response;
@@ -103,6 +105,54 @@ export async function GET(request: NextRequest) {
         ? new mongoose.Types.ObjectId(state.workspaceId)
         : (await ensureActiveWorkspace(user)).activeWorkspaceId;
 
+    // Dynamic LinkedIn Company Page selection flow
+    if (
+      state.channelType === ChannelTypeEnum.LINKEDIN &&
+      state.accountMode === "organization"
+    ) {
+      const organizations = await fetchLinkedInOrganizations(token.accessToken);
+      if (organizations.length === 0) {
+        const response = buildRedirectUrl(appUrl, redirectTo, {
+          connected: "false",
+          channelType: state.channelType,
+          error:
+            "No LinkedIn Company Pages found where this account is an approved Administrator.",
+        });
+        response.cookies.delete(pkceCookieName);
+        return response;
+      }
+
+      const encryptedAccessToken = encrypt(token.accessToken);
+      if (!encryptedAccessToken) {
+        throw new Error("Failed to encrypt LinkedIn access token.");
+      }
+
+      const pending = await PendingOAuthConnection.create({
+        user_id: user._id,
+        workspace_id: targetWorkspaceId,
+        channel_type_id: new mongoose.Types.ObjectId(state.channelTypeId),
+        channel_type: state.channelType,
+        access_token: encryptedAccessToken,
+        refresh_token: token.refreshToken ? encrypt(token.refreshToken) : null,
+        token_expires_at: token.expiresAt ? new Date(token.expiresAt) : null,
+        personal_account: {
+          providerAccountId: profile.providerAccountId ?? null,
+          handle: profile.handle ?? null,
+          name: profile.handle ?? null,
+          profileImage: profile.profileImage ?? null,
+        },
+        organizations,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      });
+
+      const response = buildRedirectUrl(appUrl, redirectTo, {
+        channelType: state.channelType,
+        selectAccount: pending._id.toString(),
+      });
+      response.cookies.delete(pkceCookieName);
+      return response;
+    }
+
     await UserChannel.findOneAndUpdate(
       {
         user_id: user._id,
@@ -114,10 +164,12 @@ export async function GET(request: NextRequest) {
           organization_id: user.organizationId ?? null,
           workspace_id: targetWorkspaceId,
           provider_account_id: profile.providerAccountId ?? null,
+          account_type: "personal",
+          account_name: profile.handle ?? null,
           handle: profile.handle ?? null,
           profile_image: profile.profileImage ?? null,
           access_token: encrypt(token.accessToken),
-          refresh_token: encrypt(token.refreshToken ?? null),
+          refresh_token: token.refreshToken ? encrypt(token.refreshToken) : null,
           token_expires_at: token.expiresAt ? new Date(token.expiresAt) : null,
           is_connected: true,
           is_active: true,

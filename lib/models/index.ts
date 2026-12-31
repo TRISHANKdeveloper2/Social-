@@ -16,3 +16,8 @@ export {
 } from "./SystemSetting";
 export { CustomRole, type ICustomRole } from "./CustomRole";
 export { Workspace, type IWorkspace } from "./Workspace";
+export {
+  PendingOAuthConnection,
+  type IPendingOAuthConnection,
+  type IPendingOrgOption,
+} from "./PendingOAuthConnection";
