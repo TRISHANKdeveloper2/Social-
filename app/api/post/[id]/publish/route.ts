@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
+import { hasWorkspacePermission } from "@/lib/auth/permissions";
 import { requireAuth } from "@/lib/auth/session";
 import { publishPostById } from "@/lib/social-publisher";
 
@@ -11,6 +12,14 @@ export async function POST(
     const { id } = await params;
     const { user, error } = await requireAuth();
     if (error) return error;
+
+    const canPublish = await hasWorkspacePermission(user, "posts:publish");
+    if (!canPublish) {
+      return NextResponse.json(
+        { error: "Your role does not have permission to publish posts." },
+        { status: 403 }
+      );
+    }
 
     if (!id || !mongoose.isValidObjectId(id)) {
       return NextResponse.json({ error: "Invalid post ID" }, { status: 400 });

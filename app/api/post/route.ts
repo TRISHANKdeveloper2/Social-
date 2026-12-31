@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { POST_STATUS } from "@/constants/post";
 import { canUseAIFeatures, PLAN_CONFIG } from "@/lib/auth/constants";
-import { getEffectiveAllowedChannels } from "@/lib/auth/permissions";
+import {
+  getEffectiveAllowedChannels,
+  hasWorkspacePermission,
+} from "@/lib/auth/permissions";
 import { requireAuth } from "@/lib/auth/session";
 import { ScheduledPost, UserChannel } from "@/lib/models";
 import { serializePostDoc } from "@/lib/serializers";
@@ -81,6 +84,14 @@ export async function POST(request: NextRequest) {
   try {
     const { user, error } = await requireAuth();
     if (error) return error;
+
+    const canCreatePost = await hasWorkspacePermission(user, "posts:create");
+    if (!canCreatePost) {
+      return NextResponse.json(
+        { error: "Your role does not have permission to create or schedule posts." },
+        { status: 403 }
+      );
+    }
 
     const { posts, scheduledAt, status } = await request.json();
 

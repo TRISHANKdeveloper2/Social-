@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { POST_STATUS } from "@/constants/post";
+import { hasWorkspacePermission } from "@/lib/auth/permissions";
 import { requireAuth } from "@/lib/auth/session";
 import { ScheduledPost } from "@/lib/models";
 import { serializePostDoc } from "@/lib/serializers";
@@ -13,6 +14,14 @@ export async function PATCH(
     const { id } = await params;
     const { user, error } = await requireAuth();
     if (error) return error;
+
+    const canCreate = await hasWorkspacePermission(user, "posts:create");
+    if (!canCreate) {
+      return NextResponse.json(
+        { error: "Your role does not have permission to edit posts." },
+        { status: 403 }
+      );
+    }
 
     if (!id || !mongoose.isValidObjectId(id)) {
       return NextResponse.json({ error: "Invalid post ID" }, { status: 400 });

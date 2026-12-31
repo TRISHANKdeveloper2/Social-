@@ -4,7 +4,7 @@ import { z } from "zod";
 import { USER_ROLES, isSuperAdminRole } from "@/lib/auth/constants";
 import { normalizeAllowedChannels } from "@/lib/auth/permissions";
 import { requireRole, serializeUser } from "@/lib/auth/session";
-import { User } from "@/lib/models";
+import { CustomRole, User } from "@/lib/models";
 
 const updateUserSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
@@ -12,6 +12,7 @@ const updateUserSchema = z.object({
   plan: z.enum(["free", "pro", "premium"]).optional(),
   status: z.enum(["active", "suspended"]).optional(),
   organizationId: z.string().nullable().optional(),
+  customRoleId: z.string().nullable().optional(),
   allowed_channels: z.array(z.string()).nullable().optional(),
 });
 
@@ -70,7 +71,7 @@ export async function PATCH(
         return NextResponse.json(
           {
             error:
-              "Only Super Admins can change role, plan, organization, or allowed channels",
+              "Only Super Admins can change system role, plan, organization, or direct channel overrides",
           },
           { status: 403 }
         );
@@ -89,6 +90,39 @@ export async function PATCH(
         { error: "You cannot change your own role" },
         { status: 400 }
       );
+    }
+
+    if (parsed.data.customRoleId !== undefined) {
+      if (!parsed.data.customRoleId) {
+        target.customRoleId = null;
+      } else {
+        if (!mongoose.isValidObjectId(parsed.data.customRoleId)) {
+          return NextResponse.json(
+            { error: "Invalid customRoleId" },
+            { status: 400 }
+          );
+        }
+        const customRole = await CustomRole.findById(parsed.data.customRoleId)
+          .select("_id organizationId")
+          .lean();
+        if (!customRole) {
+          return NextResponse.json(
+            { error: "Custom role not found" },
+            { status: 404 }
+          );
+        }
+        if (
+          target.organizationId &&
+          customRole.organizationId.toString() !==
+            target.organizationId.toString()
+        ) {
+          return NextResponse.json(
+            { error: "Role does not belong to this user's organization" },
+            { status: 400 }
+          );
+        }
+        target.customRoleId = customRole._id;
+      }
     }
 
     if (parsed.data.name) target.name = parsed.data.name;
@@ -114,6 +148,9 @@ export async function PATCH(
     return NextResponse.json({
       user: {
         ...serializeUser(target),
+        customRoleId: target.customRoleId
+          ? target.customRoleId.toString()
+          : null,
         allowed_channels: Array.isArray(target.allowed_channels)
           ? target.allowed_channels
           : null,

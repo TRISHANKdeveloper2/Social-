@@ -11,7 +11,7 @@ import {
 import { hashPassword } from "@/lib/auth/password";
 import { normalizeAllowedChannels } from "@/lib/auth/permissions";
 import { requireRole, serializeUser } from "@/lib/auth/session";
-import { Organization, User } from "@/lib/models";
+import { CustomRole, Organization, User } from "@/lib/models";
 import { slugify } from "@/lib/serializers";
 
 export async function GET(request: NextRequest) {
@@ -46,6 +46,7 @@ export async function GET(request: NextRequest) {
 
     const users = await User.find(query)
       .populate("organizationId", "name slug plan status allowed_channels")
+      .populate("customRoleId", "name slug permissions allowed_channels")
       .sort({ createdAt: -1 })
       .lean();
 
@@ -54,6 +55,11 @@ export async function GET(request: NextRequest) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const org = u.organizationId as any;
         const isPopulated = org && typeof org === "object" && "name" in org;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const customRole = u.customRoleId as any;
+        const hasPopulatedRole =
+          customRole && typeof customRole === "object" && "name" in customRole;
+
         return {
           id: u._id.toString(),
           name: u.name,
@@ -71,6 +77,16 @@ export async function GET(request: NextRequest) {
           organization_allowed_channels:
             isPopulated && Array.isArray(org.allowed_channels)
               ? org.allowed_channels
+              : null,
+          customRoleId: hasPopulatedRole
+            ? customRole._id.toString()
+            : u.customRoleId
+            ? u.customRoleId.toString()
+            : null,
+          customRoleName: hasPopulatedRole ? customRole.name : null,
+          custom_role_allowed_channels:
+            hasPopulatedRole && Array.isArray(customRole.allowed_channels)
+              ? customRole.allowed_channels
               : null,
           allowed_channels: Array.isArray(u.allowed_channels)
             ? u.allowed_channels
@@ -98,6 +114,7 @@ const createUserSchema = z.object({
   role: z.enum(["super_admin", "admin", "user"]).optional(),
   plan: z.enum(["free", "pro", "premium"]).optional(),
   organizationId: z.string().optional().nullable(),
+  customRoleId: z.string().optional().nullable(),
   allowed_channels: z.array(z.string()).nullable().optional(),
 });
 
@@ -147,6 +164,37 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    let validCustomRoleId: mongoose.Types.ObjectId | null = null;
+    if (
+      parsed.data.customRoleId &&
+      mongoose.isValidObjectId(parsed.data.customRoleId)
+    ) {
+      const customRole = await CustomRole.findById(parsed.data.customRoleId)
+        .select("_id organizationId")
+        .lean();
+      if (!customRole) {
+        return NextResponse.json(
+          { error: "Selected custom role not found" },
+          { status: 404 }
+        );
+      }
+      if (
+        !isSuper &&
+        (!actor.organizationId ||
+          customRole.organizationId.toString() !==
+            actor.organizationId.toString())
+      ) {
+        return NextResponse.json(
+          { error: "Cannot assign a role from another organization" },
+          { status: 403 }
+        );
+      }
+      validCustomRoleId = customRole._id;
+      if (!targetOrgId) {
+        targetOrgId = customRole.organizationId;
+      }
+    }
+
     const passwordHash = await hashPassword(password);
     const newUser = await User.create({
       name,
@@ -156,6 +204,7 @@ export async function POST(request: NextRequest) {
       plan,
       status: USER_STATUS.ACTIVE,
       organizationId: targetOrgId,
+      customRoleId: validCustomRoleId,
       allowed_channels: allowedChannels,
     });
 
@@ -180,6 +229,9 @@ export async function POST(request: NextRequest) {
       {
         user: {
           ...serializeUser(newUser),
+          customRoleId: newUser.customRoleId
+            ? newUser.customRoleId.toString()
+            : null,
           allowed_channels: Array.isArray(newUser.allowed_channels)
             ? newUser.allowed_channels
             : null,

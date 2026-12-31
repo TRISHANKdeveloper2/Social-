@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
+import { hasWorkspacePermission } from "@/lib/auth/permissions";
 import { requireAuth } from "@/lib/auth/session";
 import { Idea } from "@/lib/models";
 
@@ -10,6 +11,14 @@ export async function DELETE(
   try {
     const { user, error } = await requireAuth();
     if (error) return error;
+
+    const canManageIdeas = await hasWorkspacePermission(user, "ideas:manage");
+    if (!canManageIdeas) {
+      return NextResponse.json(
+        { error: "Your role does not have permission to delete ideas." },
+        { status: 403 }
+      );
+    }
 
     const { id } = await params;
     if (!id || !mongoose.isValidObjectId(id)) {

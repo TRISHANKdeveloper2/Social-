@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { ChannelTypeEnum } from "@/constants/channels";
-import { isChannelAllowedForUser } from "@/lib/auth/permissions";
+import {
+  hasWorkspacePermission,
+  isChannelAllowedForUser,
+} from "@/lib/auth/permissions";
 import { requireAuth } from "@/lib/auth/session";
 import { ensureBaseSeedData } from "@/lib/db/seed";
 import { encrypt } from "@/lib/encryption";
@@ -22,6 +25,14 @@ export async function POST(request: NextRequest) {
   try {
     const { user, error } = await requireAuth();
     if (error) return error;
+
+    const canConnect = await hasWorkspacePermission(user, "channels:connect");
+    if (!canConnect) {
+      return NextResponse.json(
+        { error: "Your role does not have permission to connect channels." },
+        { status: 403 }
+      );
+    }
 
     const body = await request.json();
     const parsed = blueskyConnectSchema.safeParse(body);

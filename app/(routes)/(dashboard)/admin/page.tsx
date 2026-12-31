@@ -49,6 +49,7 @@ import PlatformSettingsTab from "@/components/admin/platform-settings-tab";
 import ChannelAccessSelector, {
   formatAllowedChannelsSummary,
 } from "@/components/admin/channel-access-selector";
+import RolesTab, { type CustomRoleRow } from "@/components/admin/roles-tab";
 
 interface AdminUserRow {
   id: string;
@@ -60,6 +61,8 @@ interface AdminUserRow {
   organizationId: string | null;
   organizationName: string | null;
   organization_allowed_channels?: string[] | null;
+  customRoleId?: string | null;
+  customRoleName?: string | null;
   allowed_channels?: string[] | null;
   createdAt: string;
 }
@@ -87,6 +90,7 @@ export default function AdminPage() {
   const [newUserPassword, setNewUserPassword] = useState("");
   const [newUserRole, setNewUserRole] = useState<"user" | "admin" | "super_admin">("user");
   const [newUserPlan, setNewUserPlan] = useState<"free" | "pro" | "premium">("free");
+  const [newUserCustomRoleId, setNewUserCustomRoleId] = useState<string>("none");
   const [newUserAllowedChannels, setNewUserAllowedChannels] = useState<string[] | null>(null);
 
   const [isCreateOrgOpen, setIsCreateOrgOpen] = useState(false);
@@ -138,13 +142,30 @@ export default function AdminPage() {
     enabled: isSuperAdmin,
   });
 
+  const { data: rolesData } = useQuery({
+    queryKey: ["admin-roles"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/roles");
+      if (!res.ok) throw new Error("Failed to load roles");
+      return res.json() as Promise<{ roles: CustomRoleRow[] }>;
+    },
+    enabled: isAdmin,
+  });
+
+  const allRoles = rolesData?.roles ?? [];
+
   const updateUserMutation = useMutation({
     mutationFn: async ({
       id,
       payload,
     }: {
       id: string;
-      payload: Partial<Pick<AdminUserRow, "role" | "plan" | "status" | "allowed_channels">>;
+      payload: Partial<
+        Pick<
+          AdminUserRow,
+          "role" | "plan" | "status" | "customRoleId" | "allowed_channels"
+        >
+      >;
     }) => {
       const res = await fetch(`/api/admin/users/${id}`, {
         method: "PATCH",
@@ -159,6 +180,7 @@ export default function AdminPage() {
       toast.success("User updated");
       setEditingAccess(null);
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-roles"] });
       queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -174,6 +196,7 @@ export default function AdminPage() {
     onSuccess: () => {
       toast.success("User deleted");
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-roles"] });
       queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -190,6 +213,8 @@ export default function AdminPage() {
           password: newUserPassword,
           role: newUserRole,
           plan: newUserPlan,
+          customRoleId:
+            newUserCustomRoleId !== "none" ? newUserCustomRoleId : null,
           allowed_channels: isSuperAdmin ? newUserAllowedChannels : undefined,
         }),
       });
@@ -205,8 +230,10 @@ export default function AdminPage() {
       setNewUserPassword("");
       setNewUserRole("user");
       setNewUserPlan("free");
+      setNewUserCustomRoleId("none");
       setNewUserAllowedChannels(null);
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-roles"] });
       queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -372,6 +399,7 @@ export default function AdminPage() {
       <Tabs defaultValue="users">
         <TabsList>
           <TabsTrigger value="users">Users</TabsTrigger>
+          <TabsTrigger value="roles">Roles</TabsTrigger>
           {isSuperAdmin && (
             <>
               <TabsTrigger value="organizations">Organizations</TabsTrigger>
@@ -418,6 +446,7 @@ export default function AdminPage() {
                       <th className="py-2.5 pr-4 font-medium">User</th>
                       <th className="py-2.5 pr-4 font-medium">Workspace</th>
                       <th className="py-2.5 pr-4 font-medium">Role</th>
+                      <th className="py-2.5 pr-4 font-medium">Custom Role</th>
                       <th className="py-2.5 pr-4 font-medium">Plan</th>
                       <th className="py-2.5 pr-4 font-medium">Channels</th>
                       <th className="py-2.5 pr-4 font-medium">Status</th>
@@ -427,6 +456,11 @@ export default function AdminPage() {
                   <tbody>
                     {(usersData?.users ?? []).map((row) => {
                       const isSelf = row.id === user?.id;
+                      const orgRoles = allRoles.filter(
+                        (r) =>
+                          !row.organizationId ||
+                          r.organizationId === row.organizationId
+                      );
                       const summary =
                         row.role === "super_admin"
                           ? { label: "All (Super Admin)", variant: "outline" as const }
@@ -473,6 +507,35 @@ export default function AdminPage() {
                               <Badge variant="secondary">
                                 {formatRoleLabel(row.role)}
                               </Badge>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4">
+                            {row.role === "user" && (isSuperAdmin || row.organizationId === user?.organizationId) ? (
+                              <Select
+                                value={row.customRoleId || "none"}
+                                onValueChange={(val) =>
+                                  updateUserMutation.mutate({
+                                    id: row.id,
+                                    payload: {
+                                      customRoleId: val === "none" ? null : val,
+                                    },
+                                  })
+                                }
+                              >
+                                <SelectTrigger className="w-36 h-8">
+                                  <SelectValue placeholder="Default" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="none">Default</SelectItem>
+                                  {orgRoles.map((r) => (
+                                    <SelectItem key={r.id} value={r.id}>
+                                      {r.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
                             )}
                           </td>
                           <td className="py-3 pr-4">
@@ -576,7 +639,7 @@ export default function AdminPage() {
                     {(usersData?.users ?? []).length === 0 && (
                       <tr>
                         <td
-                          colSpan={7}
+                          colSpan={8}
                           className="py-8 text-center text-muted-foreground"
                         >
                           No users found.
@@ -588,6 +651,16 @@ export default function AdminPage() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="roles" className="mt-4">
+          <RolesTab
+            isSuperAdmin={isSuperAdmin}
+            organizations={(orgsData?.organizations ?? []).map((o) => ({
+              id: o.id,
+              name: o.name,
+            }))}
+          />
         </TabsContent>
 
         {isSuperAdmin && (
@@ -795,6 +868,30 @@ export default function AdminPage() {
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+            )}
+            {allRoles.length > 0 && (
+              <div className="space-y-2">
+                <Label>Custom Role (optional)</Label>
+                <Select
+                  value={newUserCustomRoleId}
+                  onValueChange={setNewUserCustomRoleId}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Default user permissions" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Default (Full workspace)</SelectItem>
+                    {allRoles.map((r) => (
+                      <SelectItem key={r.id} value={r.id}>
+                        {r.name}
+                        {isSuperAdmin && r.organizationName
+                          ? ` (${r.organizationName})`
+                          : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             )}
             {isSuperAdmin && (

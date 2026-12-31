@@ -14,3 +14,4 @@ export {
   type ISystemSetting,
   type AIProviderSetting,
 } from "./SystemSetting";
+export { CustomRole, type ICustomRole } from "./CustomRole";
