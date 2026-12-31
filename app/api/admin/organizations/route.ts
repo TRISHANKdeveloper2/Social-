@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { PLAN_CONFIG, USER_ROLES, USER_STATUS } from "@/lib/auth/constants";
+import { normalizeAllowedChannels } from "@/lib/auth/permissions";
 import { requireRole } from "@/lib/auth/session";
 import { Organization, User } from "@/lib/models";
 import { slugify } from "@/lib/serializers";
@@ -38,6 +39,9 @@ export async function GET() {
           maxUsers: org.maxUsers,
           maxChannels: org.maxChannels,
           maxScheduledPosts: org.maxScheduledPosts,
+          allowed_channels: Array.isArray(org.allowed_channels)
+            ? org.allowed_channels
+            : null,
           memberCount: countMap.get(org._id.toString()) ?? 0,
           ownerName: isPopulated ? owner.name : null,
           ownerEmail: isPopulated ? owner.email : null,
@@ -58,6 +62,7 @@ const createOrgSchema = z.object({
   name: z.string().trim().min(2).max(120),
   ownerEmail: z.string().trim().toLowerCase().email().optional(),
   plan: z.enum(["free", "pro", "premium"]).default("free"),
+  allowed_channels: z.array(z.string()).nullable().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -87,6 +92,10 @@ export async function POST(request: NextRequest) {
     }
 
     const limits = PLAN_CONFIG[parsed.data.plan];
+    const allowedChannels = normalizeAllowedChannels(
+      parsed.data.allowed_channels
+    );
+
     const org = await Organization.create({
       name: parsed.data.name,
       slug: `${slugify(parsed.data.name)}-${Date.now().toString(36).slice(-4)}`,
@@ -96,6 +105,7 @@ export async function POST(request: NextRequest) {
       maxUsers: limits.maxUsers,
       maxChannels: limits.maxChannels,
       maxScheduledPosts: limits.maxScheduledPosts,
+      allowed_channels: allowedChannels,
     });
 
     return NextResponse.json(
@@ -109,6 +119,9 @@ export async function POST(request: NextRequest) {
           maxUsers: org.maxUsers,
           maxChannels: org.maxChannels,
           maxScheduledPosts: org.maxScheduledPosts,
+          allowed_channels: Array.isArray(org.allowed_channels)
+            ? org.allowed_channels
+            : null,
         },
       },
       { status: 201 }
@@ -127,6 +140,7 @@ const patchOrgSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   plan: z.enum(["free", "pro", "premium"]).optional(),
   status: z.enum(["active", "suspended"]).optional(),
+  allowed_channels: z.array(z.string()).nullable().optional(),
 });
 
 export async function PATCH(request: NextRequest) {
@@ -157,6 +171,11 @@ export async function PATCH(request: NextRequest) {
       org.maxChannels = limits.maxChannels;
       org.maxScheduledPosts = limits.maxScheduledPosts;
     }
+    if (parsed.data.allowed_channels !== undefined) {
+      org.allowed_channels = normalizeAllowedChannels(
+        parsed.data.allowed_channels
+      );
+    }
 
     await org.save();
     return NextResponse.json({
@@ -166,6 +185,9 @@ export async function PATCH(request: NextRequest) {
         slug: org.slug,
         plan: org.plan,
         status: org.status,
+        allowed_channels: Array.isArray(org.allowed_channels)
+          ? org.allowed_channels
+          : null,
       },
     });
   } catch (err) {

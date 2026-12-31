@@ -11,6 +11,7 @@ export interface IOrganization extends Document {
   maxUsers: number;
   maxChannels: number;
   maxScheduledPosts: number;
+  allowed_channels?: string[] | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -59,6 +60,10 @@ const OrganizationSchema = new Schema<IOrganization>(
     maxScheduledPosts: {
       type: Number,
       default: 4,
+    },
+    allowed_channels: {
+      type: [String],
+      default: null,
     },
   },
   {

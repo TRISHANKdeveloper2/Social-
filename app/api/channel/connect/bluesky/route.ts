@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { ChannelTypeEnum } from "@/constants/channels";
+import { isChannelAllowedForUser } from "@/lib/auth/permissions";
 import { requireAuth } from "@/lib/auth/session";
 import { ensureBaseSeedData } from "@/lib/db/seed";
 import { encrypt } from "@/lib/encryption";
@@ -41,6 +42,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "Bluesky channel is not enabled" },
         { status: 404 }
+      );
+    }
+
+    const allowed = await isChannelAllowedForUser(user, ChannelTypeEnum.BLUESKY);
+    if (!allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Access to Bluesky is not enabled for your account. Contact Super Admin.",
+        },
+        { status: 403 }
       );
     }
 

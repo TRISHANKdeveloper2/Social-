@@ -46,6 +46,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ChannelsSettingsTab from "@/components/admin/channels-settings-tab";
 import PlatformSettingsTab from "@/components/admin/platform-settings-tab";
+import ChannelAccessSelector, {
+  formatAllowedChannelsSummary,
+} from "@/components/admin/channel-access-selector";
 
 interface AdminUserRow {
   id: string;
@@ -56,6 +59,8 @@ interface AdminUserRow {
   status: "active" | "suspended";
   organizationId: string | null;
   organizationName: string | null;
+  organization_allowed_channels?: string[] | null;
+  allowed_channels?: string[] | null;
   createdAt: string;
 }
 
@@ -65,6 +70,7 @@ interface AdminOrgRow {
   slug: string;
   plan: "free" | "pro" | "premium";
   status: "active" | "suspended";
+  allowed_channels?: string[] | null;
   memberCount: number;
   ownerName: string | null;
   ownerEmail: string | null;
@@ -81,11 +87,20 @@ export default function AdminPage() {
   const [newUserPassword, setNewUserPassword] = useState("");
   const [newUserRole, setNewUserRole] = useState<"user" | "admin" | "super_admin">("user");
   const [newUserPlan, setNewUserPlan] = useState<"free" | "pro" | "premium">("free");
+  const [newUserAllowedChannels, setNewUserAllowedChannels] = useState<string[] | null>(null);
 
   const [isCreateOrgOpen, setIsCreateOrgOpen] = useState(false);
   const [newOrgName, setNewOrgName] = useState("");
   const [newOrgOwnerEmail, setNewOrgOwnerEmail] = useState("");
   const [newOrgPlan, setNewOrgPlan] = useState<"free" | "pro" | "premium">("free");
+  const [newOrgAllowedChannels, setNewOrgAllowedChannels] = useState<string[] | null>(null);
+
+  const [editingAccess, setEditingAccess] = useState<{
+    kind: "user" | "org";
+    id: string;
+    name: string;
+  } | null>(null);
+  const [editAllowedDraft, setEditAllowedDraft] = useState<string[] | null>(null);
 
   const isSuperAdmin = user?.role === "super_admin";
   const isAdmin = isSuperAdmin || user?.role === "admin";
@@ -129,7 +144,7 @@ export default function AdminPage() {
       payload,
     }: {
       id: string;
-      payload: Partial<Pick<AdminUserRow, "role" | "plan" | "status">>;
+      payload: Partial<Pick<AdminUserRow, "role" | "plan" | "status" | "allowed_channels">>;
     }) => {
       const res = await fetch(`/api/admin/users/${id}`, {
         method: "PATCH",
@@ -142,6 +157,7 @@ export default function AdminPage() {
     },
     onSuccess: () => {
       toast.success("User updated");
+      setEditingAccess(null);
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
       queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
     },
@@ -174,6 +190,7 @@ export default function AdminPage() {
           password: newUserPassword,
           role: newUserRole,
           plan: newUserPlan,
+          allowed_channels: isSuperAdmin ? newUserAllowedChannels : undefined,
         }),
       });
       const data = await res.json();
@@ -188,6 +205,7 @@ export default function AdminPage() {
       setNewUserPassword("");
       setNewUserRole("user");
       setNewUserPlan("free");
+      setNewUserAllowedChannels(null);
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
       queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
     },
@@ -203,6 +221,7 @@ export default function AdminPage() {
           name: newOrgName,
           ownerEmail: newOrgOwnerEmail.trim() || undefined,
           plan: newOrgPlan,
+          allowed_channels: newOrgAllowedChannels,
         }),
       });
       const data = await res.json();
@@ -215,6 +234,7 @@ export default function AdminPage() {
       setNewOrgName("");
       setNewOrgOwnerEmail("");
       setNewOrgPlan("free");
+      setNewOrgAllowedChannels(null);
       queryClient.invalidateQueries({ queryKey: ["admin-orgs"] });
       queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
     },
@@ -226,6 +246,7 @@ export default function AdminPage() {
       id: string;
       plan?: "free" | "pro" | "premium";
       status?: "active" | "suspended";
+      allowed_channels?: string[] | null;
     }) => {
       const res = await fetch("/api/admin/organizations", {
         method: "PATCH",
@@ -238,7 +259,9 @@ export default function AdminPage() {
     },
     onSuccess: () => {
       toast.success("Organization updated");
+      setEditingAccess(null);
       queryClient.invalidateQueries({ queryKey: ["admin-orgs"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -396,6 +419,7 @@ export default function AdminPage() {
                       <th className="py-2.5 pr-4 font-medium">Workspace</th>
                       <th className="py-2.5 pr-4 font-medium">Role</th>
                       <th className="py-2.5 pr-4 font-medium">Plan</th>
+                      <th className="py-2.5 pr-4 font-medium">Channels</th>
                       <th className="py-2.5 pr-4 font-medium">Status</th>
                       <th className="py-2.5 text-right font-medium">Actions</th>
                     </tr>
@@ -403,6 +427,13 @@ export default function AdminPage() {
                   <tbody>
                     {(usersData?.users ?? []).map((row) => {
                       const isSelf = row.id === user?.id;
+                      const summary =
+                        row.role === "super_admin"
+                          ? { label: "All (Super Admin)", variant: "outline" as const }
+                          : formatAllowedChannelsSummary(
+                              row.allowed_channels,
+                              row.organization_allowed_channels
+                            );
                       return (
                         <tr key={row.id} className="border-b last:border-0">
                           <td className="py-3 pr-4">
@@ -473,6 +504,33 @@ export default function AdminPage() {
                             )}
                           </td>
                           <td className="py-3 pr-4">
+                            {isSuperAdmin && row.role !== "super_admin" ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingAccess({
+                                    kind: "user",
+                                    id: row.id,
+                                    name: row.name,
+                                  });
+                                  setEditAllowedDraft(
+                                    Array.isArray(row.allowed_channels)
+                                      ? row.allowed_channels
+                                      : null
+                                  );
+                                }}
+                                className="hover:opacity-80 transition-opacity"
+                                title="Click to choose allowed platforms"
+                              >
+                                <Badge variant={summary.variant} className="cursor-pointer">
+                                  {summary.label}
+                                </Badge>
+                              </button>
+                            ) : (
+                              <Badge variant={summary.variant}>{summary.label}</Badge>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4">
                             <Button
                               size="sm"
                               variant={
@@ -518,7 +576,7 @@ export default function AdminPage() {
                     {(usersData?.users ?? []).length === 0 && (
                       <tr>
                         <td
-                          colSpan={6}
+                          colSpan={7}
                           className="py-8 text-center text-muted-foreground"
                         >
                           No users found.
@@ -555,66 +613,95 @@ export default function AdminPage() {
                       <th className="py-2.5 pr-4 font-medium">Owner</th>
                       <th className="py-2.5 pr-4 font-medium">Members</th>
                       <th className="py-2.5 pr-4 font-medium">Plan</th>
+                      <th className="py-2.5 pr-4 font-medium">Channels</th>
                       <th className="py-2.5 font-medium">Status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(orgsData?.organizations ?? []).map((org) => (
-                      <tr key={org.id} className="border-b last:border-0">
-                        <td className="py-3 pr-4">
-                          <div className="font-medium">{org.name}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {org.slug}
-                          </div>
-                        </td>
-                        <td className="py-3 pr-4">
-                          <div>{org.ownerName || "—"}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {org.ownerEmail || ""}
-                          </div>
-                        </td>
-                        <td className="py-3 pr-4">{org.memberCount}</td>
-                        <td className="py-3 pr-4">
-                          <Select
-                            value={org.plan}
-                            onValueChange={(val) =>
-                              updateOrgMutation.mutate({
-                                id: org.id,
-                                plan: val as AdminOrgRow["plan"],
-                              })
-                            }
-                          >
-                            <SelectTrigger className="w-28 h-8 capitalize">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="free">Free</SelectItem>
-                              <SelectItem value="pro">Pro</SelectItem>
-                              <SelectItem value="premium">Premium</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </td>
-                        <td className="py-3">
-                          <Button
-                            size="sm"
-                            variant={
-                              org.status === "active" ? "outline" : "destructive"
-                            }
-                            onClick={() =>
-                              updateOrgMutation.mutate({
-                                id: org.id,
-                                status:
-                                  org.status === "active"
-                                    ? "suspended"
-                                    : "active",
-                              })
-                            }
-                          >
-                            {org.status === "active" ? "Active" : "Suspended"}
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
+                    {(orgsData?.organizations ?? []).map((org) => {
+                      const summary = formatAllowedChannelsSummary(
+                        org.allowed_channels
+                      );
+                      return (
+                        <tr key={org.id} className="border-b last:border-0">
+                          <td className="py-3 pr-4">
+                            <div className="font-medium">{org.name}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {org.slug}
+                            </div>
+                          </td>
+                          <td className="py-3 pr-4">
+                            <div>{org.ownerName || "—"}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {org.ownerEmail || ""}
+                            </div>
+                          </td>
+                          <td className="py-3 pr-4">{org.memberCount}</td>
+                          <td className="py-3 pr-4">
+                            <Select
+                              value={org.plan}
+                              onValueChange={(val) =>
+                                updateOrgMutation.mutate({
+                                  id: org.id,
+                                  plan: val as AdminOrgRow["plan"],
+                                })
+                              }
+                            >
+                              <SelectTrigger className="w-28 h-8 capitalize">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="free">Free</SelectItem>
+                                <SelectItem value="pro">Pro</SelectItem>
+                                <SelectItem value="premium">Premium</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </td>
+                          <td className="py-3 pr-4">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingAccess({
+                                  kind: "org",
+                                  id: org.id,
+                                  name: org.name,
+                                });
+                                setEditAllowedDraft(
+                                  Array.isArray(org.allowed_channels)
+                                    ? org.allowed_channels
+                                    : null
+                                );
+                              }}
+                              className="hover:opacity-80 transition-opacity"
+                              title="Click to choose allowed platforms for this workspace"
+                            >
+                              <Badge variant={summary.variant} className="cursor-pointer">
+                                {summary.label}
+                              </Badge>
+                            </button>
+                          </td>
+                          <td className="py-3">
+                            <Button
+                              size="sm"
+                              variant={
+                                org.status === "active" ? "outline" : "destructive"
+                              }
+                              onClick={() =>
+                                updateOrgMutation.mutate({
+                                  id: org.id,
+                                  status:
+                                    org.status === "active"
+                                      ? "suspended"
+                                      : "active",
+                                })
+                              }
+                            >
+                              {org.status === "active" ? "Active" : "Suspended"}
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </CardContent>
@@ -636,7 +723,7 @@ export default function AdminPage() {
 
       {/* Create User Dialog */}
       <Dialog open={isCreateUserOpen} onOpenChange={setIsCreateUserOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add New User</DialogTitle>
             <DialogDescription>
@@ -710,6 +797,17 @@ export default function AdminPage() {
                 </div>
               </div>
             )}
+            {isSuperAdmin && (
+              <div className="space-y-2">
+                <Label>Allowed Platforms</Label>
+                <ChannelAccessSelector
+                  value={newUserAllowedChannels}
+                  onChange={setNewUserAllowedChannels}
+                  allLabel="Allow all enabled platforms"
+                  allDescription="Turn off to let this user use only selected platforms (e.g. LinkedIn, YouTube)."
+                />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button
@@ -731,11 +829,11 @@ export default function AdminPage() {
 
       {/* Create Organization Dialog */}
       <Dialog open={isCreateOrgOpen} onOpenChange={setIsCreateOrgOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>New Organization</DialogTitle>
             <DialogDescription>
-              Create a new SaaS tenant workspace.
+              Create a new SaaS tenant workspace and pick which platforms it can use.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -774,6 +872,15 @@ export default function AdminPage() {
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-2">
+              <Label>Allowed Platforms</Label>
+              <ChannelAccessSelector
+                value={newOrgAllowedChannels}
+                onChange={setNewOrgAllowedChannels}
+                allLabel="Allow all enabled platforms"
+                allDescription="Members inside this organization will only see and connect selected platforms."
+              />
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsCreateOrgOpen(false)}>
@@ -785,6 +892,70 @@ export default function AdminPage() {
             >
               {createOrgMutation.isPending ? <Spinner className="mr-2" /> : null}
               Create Organization
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Allowed Platforms Dialog */}
+      <Dialog
+        open={Boolean(editingAccess)}
+        onOpenChange={(open) => {
+          if (!open) setEditingAccess(null);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              Allowed Platforms — {editingAccess?.name}
+            </DialogTitle>
+            <DialogDescription>
+              {editingAccess?.kind === "org"
+                ? "Choose which social platforms this organization workspace can use."
+                : "Set custom platforms for this user. Turn switch ON to inherit organization permissions (or allow all)."}
+            </DialogDescription>
+          </DialogHeader>
+          <ChannelAccessSelector
+            value={editAllowedDraft}
+            onChange={setEditAllowedDraft}
+            allLabel={
+              editingAccess?.kind === "org"
+                ? "Allow all enabled platforms"
+                : "Inherit from organization / allow all"
+            }
+            allDescription={
+              editingAccess?.kind === "org"
+                ? "Turn off to pick exact platforms for this organization."
+                : "Turn off to override and pick exact platforms for this user."
+            }
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingAccess(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={
+                updateUserMutation.isPending || updateOrgMutation.isPending
+              }
+              onClick={() => {
+                if (!editingAccess) return;
+                if (editingAccess.kind === "org") {
+                  updateOrgMutation.mutate({
+                    id: editingAccess.id,
+                    allowed_channels: editAllowedDraft,
+                  });
+                } else {
+                  updateUserMutation.mutate({
+                    id: editingAccess.id,
+                    payload: { allowed_channels: editAllowedDraft },
+                  });
+                }
+              }}
+            >
+              {updateUserMutation.isPending || updateOrgMutation.isPending ? (
+                <Spinner className="mr-2" />
+              ) : null}
+              Save Platforms
             </Button>
           </DialogFooter>
         </DialogContent>

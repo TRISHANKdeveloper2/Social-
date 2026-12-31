@@ -12,6 +12,7 @@ export interface IUser extends Document {
   status: UserStatus;
   avatarUrl?: string | null;
   organizationId?: Types.ObjectId | null;
+  allowed_channels?: string[] | null;
   lastLoginAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -72,6 +73,10 @@ const UserSchema = new Schema<IUser>(
       ref: "Organization",
       default: null,
       index: true,
+    },
+    allowed_channels: {
+      type: [String],
+      default: null,
     },
     lastLoginAt: {
       type: Date,

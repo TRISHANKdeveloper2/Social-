@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { ChannelTypeEnum } from "@/constants/channels";
+import { isChannelAllowedForUser } from "@/lib/auth/permissions";
 import { requireAuth } from "@/lib/auth/session";
 import { ensureBaseSeedData } from "@/lib/db/seed";
 import { ChannelType, UserChannel } from "@/lib/models";
@@ -42,6 +43,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "Channel type not found" },
         { status: 404 }
+      );
+    }
+
+    const allowed = await isChannelAllowedForUser(user, channelType.type);
+    if (!allowed) {
+      return NextResponse.json(
+        {
+          error: `Access to ${channelType.name} is not enabled for your account. Contact Super Admin.`,
+        },
+        { status: 403 }
       );
     }
 

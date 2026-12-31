@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { USER_ROLES, isSuperAdminRole } from "@/lib/auth/constants";
+import { normalizeAllowedChannels } from "@/lib/auth/permissions";
 import { requireRole, serializeUser } from "@/lib/auth/session";
 import { User } from "@/lib/models";
 
@@ -11,6 +12,7 @@ const updateUserSchema = z.object({
   plan: z.enum(["free", "pro", "premium"]).optional(),
   status: z.enum(["active", "suspended"]).optional(),
   organizationId: z.string().nullable().optional(),
+  allowed_channels: z.array(z.string()).nullable().optional(),
 });
 
 export async function PATCH(
@@ -59,9 +61,17 @@ export async function PATCH(
           { status: 403 }
         );
       }
-      if (parsed.data.role || parsed.data.plan || parsed.data.organizationId !== undefined) {
+      if (
+        parsed.data.role ||
+        parsed.data.plan ||
+        parsed.data.organizationId !== undefined ||
+        parsed.data.allowed_channels !== undefined
+      ) {
         return NextResponse.json(
-          { error: "Only Super Admins can change role, plan, or organization" },
+          {
+            error:
+              "Only Super Admins can change role, plan, organization, or allowed channels",
+          },
           { status: 403 }
         );
       }
@@ -93,10 +103,22 @@ export async function PATCH(
             ? new mongoose.Types.ObjectId(parsed.data.organizationId)
             : null;
       }
+      if (parsed.data.allowed_channels !== undefined) {
+        target.allowed_channels = normalizeAllowedChannels(
+          parsed.data.allowed_channels
+        );
+      }
     }
 
     await target.save();
-    return NextResponse.json({ user: serializeUser(target) });
+    return NextResponse.json({
+      user: {
+        ...serializeUser(target),
+        allowed_channels: Array.isArray(target.allowed_channels)
+          ? target.allowed_channels
+          : null,
+      },
+    });
   } catch (err) {
     console.error("Admin update user error:", err);
     return NextResponse.json(

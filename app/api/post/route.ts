@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { POST_STATUS } from "@/constants/post";
 import { canUseAIFeatures, PLAN_CONFIG } from "@/lib/auth/constants";
+import { getEffectiveAllowedChannels } from "@/lib/auth/permissions";
 import { requireAuth } from "@/lib/auth/session";
 import { ScheduledPost, UserChannel } from "@/lib/models";
 import { serializePostDoc } from "@/lib/serializers";
@@ -144,16 +145,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const userChannels = await UserChannel.find({
-      user_id: user._id,
-      is_active: true,
-      is_connected: true,
-      channel_type_id: {
-        $in: channelTypeIds.map((id) => new mongoose.Types.ObjectId(id)),
-      },
-    })
-      .select("_id channel_type_id")
-      .lean();
+    const [userChannels, allowedChannels] = await Promise.all([
+      UserChannel.find({
+        user_id: user._id,
+        is_active: true,
+        is_connected: true,
+        channel_type_id: {
+          $in: channelTypeIds.map((id) => new mongoose.Types.ObjectId(id)),
+        },
+      })
+        .select("_id channel_type_id")
+        .populate("channel_type_id", "type name")
+        .lean(),
+      getEffectiveAllowedChannels(user),
+    ]);
 
     if (userChannels.length === 0) {
       return NextResponse.json(
@@ -162,8 +167,31 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (allowedChannels !== null) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const blocked = userChannels.find((uc: any) => {
+        const ctType = uc.channel_type_id?.type?.toUpperCase();
+        return ctType && !allowedChannels.includes(ctType);
+      });
+      if (blocked) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const name = (blocked.channel_type_id as any)?.name || "this channel";
+        return NextResponse.json(
+          {
+            error: `Access to ${name} is not enabled for your account. Contact Super Admin.`,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const connectedChannels = new Map(
-      userChannels.map((uc) => [uc.channel_type_id.toString(), uc._id])
+      userChannels.map((uc) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const ct = uc.channel_type_id as any;
+        const ctId = ct?._id ? ct._id.toString() : String(ct);
+        return [ctId, uc._id];
+      })
     );
 
     const missingChannel = channelTypeIds.find(

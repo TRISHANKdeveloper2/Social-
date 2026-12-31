@@ -9,6 +9,7 @@ import {
   isSuperAdminRole,
 } from "@/lib/auth/constants";
 import { hashPassword } from "@/lib/auth/password";
+import { normalizeAllowedChannels } from "@/lib/auth/permissions";
 import { requireRole, serializeUser } from "@/lib/auth/session";
 import { Organization, User } from "@/lib/models";
 import { slugify } from "@/lib/serializers";
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
     }
 
     const users = await User.find(query)
-      .populate("organizationId", "name slug plan status")
+      .populate("organizationId", "name slug plan status allowed_channels")
       .sort({ createdAt: -1 })
       .lean();
 
@@ -67,7 +68,16 @@ export async function GET(request: NextRequest) {
             ? u.organizationId.toString()
             : null,
           organizationName: isPopulated ? org.name : null,
-          lastLoginAt: u.lastLoginAt ? new Date(u.lastLoginAt).toISOString() : null,
+          organization_allowed_channels:
+            isPopulated && Array.isArray(org.allowed_channels)
+              ? org.allowed_channels
+              : null,
+          allowed_channels: Array.isArray(u.allowed_channels)
+            ? u.allowed_channels
+            : null,
+          lastLoginAt: u.lastLoginAt
+            ? new Date(u.lastLoginAt).toISOString()
+            : null,
           createdAt: new Date(u.createdAt).toISOString(),
         };
       }),
@@ -88,6 +98,7 @@ const createUserSchema = z.object({
   role: z.enum(["super_admin", "admin", "user"]).optional(),
   plan: z.enum(["free", "pro", "premium"]).optional(),
   organizationId: z.string().optional().nullable(),
+  allowed_channels: z.array(z.string()).nullable().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -111,6 +122,9 @@ export async function POST(request: NextRequest) {
     const { name, email, password } = parsed.data;
     const role = isSuper ? parsed.data.role || USER_ROLES.USER : USER_ROLES.USER;
     const plan = isSuper ? parsed.data.plan || PLAN_TYPES.FREE : actor.plan;
+    const allowedChannels = isSuper
+      ? normalizeAllowedChannels(parsed.data.allowed_channels)
+      : null;
 
     const existing = await User.findOne({ email }).lean();
     if (existing) {
@@ -120,9 +134,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let targetOrgId: mongoose.Types.ObjectId | null = actor.organizationId ?? null;
+    let targetOrgId: mongoose.Types.ObjectId | null =
+      actor.organizationId ?? null;
     if (isSuper) {
-      if (parsed.data.organizationId && mongoose.isValidObjectId(parsed.data.organizationId)) {
+      if (
+        parsed.data.organizationId &&
+        mongoose.isValidObjectId(parsed.data.organizationId)
+      ) {
         targetOrgId = new mongoose.Types.ObjectId(parsed.data.organizationId);
       } else {
         targetOrgId = null;
@@ -138,9 +156,9 @@ export async function POST(request: NextRequest) {
       plan,
       status: USER_STATUS.ACTIVE,
       organizationId: targetOrgId,
+      allowed_channels: allowedChannels,
     });
 
-    // Create a workspace if super_admin created user without specifying org
     if (!newUser.organizationId) {
       const limits = PLAN_CONFIG[newUser.plan];
       const org = await Organization.create({
@@ -152,12 +170,23 @@ export async function POST(request: NextRequest) {
         maxUsers: limits.maxUsers,
         maxChannels: limits.maxChannels,
         maxScheduledPosts: limits.maxScheduledPosts,
+        allowed_channels: allowedChannels,
       });
       newUser.organizationId = org._id;
       await newUser.save();
     }
 
-    return NextResponse.json({ user: serializeUser(newUser) }, { status: 201 });
+    return NextResponse.json(
+      {
+        user: {
+          ...serializeUser(newUser),
+          allowed_channels: Array.isArray(newUser.allowed_channels)
+            ? newUser.allowed_channels
+            : null,
+        },
+      },
+      { status: 201 }
+    );
   } catch (err) {
     console.error("Admin create user error:", err);
     return NextResponse.json(

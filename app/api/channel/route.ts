@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ChannelTypeEnum } from "@/constants/channels";
+import { getEffectiveAllowedChannels } from "@/lib/auth/permissions";
 import { requireAuth } from "@/lib/auth/session";
 import { ensureBaseSeedData } from "@/lib/db/seed";
 import { ChannelType, UserChannel } from "@/lib/models";
@@ -17,16 +18,25 @@ export async function GET(request: NextRequest) {
 
     const filter = request.nextUrl.searchParams.get("filter");
 
-    const [channelTypes, userChannels, appUrl] = await Promise.all([
-      ChannelType.find({ is_enabled: true })
-        .select(
-          "+oauth_client_id +oauth_client_secret oauth_auth_url oauth_token_url oauth_profile_url oauth_scopes type name color character_limit"
-        )
-        .sort({ createdAt: 1 })
-        .lean(),
-      UserChannel.find({ user_id: user._id }).lean(),
-      getAppBaseUrl(request.url),
-    ]);
+    const [allChannelTypes, userChannels, appUrl, allowedChannels] =
+      await Promise.all([
+        ChannelType.find({ is_enabled: true })
+          .select(
+            "+oauth_client_id +oauth_client_secret oauth_auth_url oauth_token_url oauth_profile_url oauth_scopes type name color character_limit"
+          )
+          .sort({ createdAt: 1 })
+          .lean(),
+        UserChannel.find({ user_id: user._id }).lean(),
+        getAppBaseUrl(request.url),
+        getEffectiveAllowedChannels(user),
+      ]);
+
+    const channelTypes =
+      allowedChannels === null
+        ? allChannelTypes
+        : allChannelTypes.filter((ct) =>
+            allowedChannels.includes(ct.type.toUpperCase())
+          );
 
     const userChannelMap = new Map(
       userChannels.map((channel) => [channel.channel_type_id.toString(), channel])
